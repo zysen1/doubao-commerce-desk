@@ -1,0 +1,524 @@
+.ec-profit {
+  container-type: inline-size;
+  color: var(--ink);
+  min-width: 0;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+  --ec-good: #147255;
+  --ec-loss: #b03930;
+  --ec-sand: #fff5e6;
+  --ec-sand-ink: #845013;
+}
+:root[data-theme='dark'] .ec-profit {
+  --ec-good: #80d7b9;
+  --ec-loss: #ff9d96;
+  --ec-sand: #352b20;
+  --ec-sand-ink: #f0cb94;
+}
+.ec-profit .ec-inline,
+.ec-profit .ec-switch,
+.ec-profit .ec-link,
+.ec-profit .ec-actions,
+.ec-profit .ec-row,
+.ec-profit .ec-nav,
+.ec-profit .ec-banner,
+.ec-profit .ec-more,
+.ec-profit .ec-switch button,
+.ec-profit .ec-quote summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ec-profit .ec-nav,
+.ec-profit .ec-row,
+.ec-profit .ec-more {
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.ec-profit .ec-row strong {
+  font-size: 15px;
+  font-weight: 600;
+}
+.ec-profit button.ec-link {
+  display: inline-flex;
+  gap: 4px;
+  font-weight: 500;
+  font-size: 12px;
+  color: var(--accent);
+  vertical-align: middle;
+}
+.ec-profit button.ec-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.ec-profit .ec-link svg,
+.ec-profit .btn svg,
+.ec-profit .ec-switch svg {
+  width: 15px;
+  height: 15px;
+}
+.ec-profit .ec-switch {
+  padding: 4px;
+  background: var(--soft);
+  border-radius: 12px;
+  gap: 4px;
+  max-width: 100%;
+}
+.ec-profit .ec-switch button {
+  padding: 8px 14px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--muted);
+  border-radius: 9px;
+  white-space: nowrap;
+}
+.ec-profit .ec-switch button[aria-pressed='true'] {
+  color: var(--accent);
+  background: var(--panel);
+  box-shadow: 0 1px 5px #18305715;
+}
+.ec-profit .ec-banner {
+  padding: 10px 14px;
+  background: var(--ec-sand);
+  color: var(--ec-sand-ink);
+  border-radius: 10px;
+  font-size: 13px;
+  margin: 14px 0;
+}
+.ec-profit small,
+.ec-profit .ec-note,
+.ec-profit .ec-help {
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.65;
+  font-weight: 400;
+}
+.ec-profit .ec-note {
+  margin: 8px 0 0;
+}
+.ec-profit .ec-help {
+  margin: 13px 0;
+}
+.ec-profit .ec-grid,
+.ec-profit .ec-quote-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1.09fr) minmax(0, 1fr);
+  gap: 14px;
+  align-items: start;
+}
+.ec-profit .ec-card {
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--panel);
+  padding: 20px;
+}
+.ec-profit .ec-row select {
+  font-size: 13px;
+  font-weight: 500;
+  padding: 6px 26px 6px 9px;
+  max-width: 100%;
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  background-color: var(--panel);
+}
+.ec-profit .ec-fields,
+.ec-profit .ec-totals {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 12px;
+  row-gap: 13px;
+  margin-top: 16px;
+}
+.ec-profit .ec-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  color: var(--ink);
+  font-size: 12px;
+  min-width: 0;
+  font-weight: 500;
+}
+.ec-profit .ec-rate {
+  grid-column: 1 / -1;
+  display: grid;
+  justify-items: start;
+  gap: 4px;
+  background: var(--soft);
+  padding: 9px 11px;
+  border-radius: 9px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.ec-profit .ec-rate .ec-row {
+  width: 100%;
+  row-gap: 4px;
+}
+.ec-profit .ec-rate b {
+  color: var(--ink);
+}
+.ec-profit .ec-rate .ec-link {
+  min-height: 24px;
+}
+.ec-profit .ec-field input:not([type='checkbox']),
+.ec-profit .ec-field select {
+  display: block;
+  width: 100%;
+  border: 1px solid var(--line);
+  color: var(--ink);
+  border-radius: 9px;
+  font-size: 14px;
+  min-width: 0;
+  padding: 9px 11px;
+  min-height: 40px;
+  box-shadow: none;
+  background: var(--panel);
+  font-weight: 500;
+  line-height: 20px;
+  margin: 0;
+}
+.ec-profit .ec-field select {
+  padding-inline-end: 24px;
+}
+.ec-profit .ec-number {
+  position: relative;
+  display: block;
+}
+.ec-profit .ec-field .ec-number input[type='text'] {
+  padding-right: 42px;
+}
+.ec-profit .ec-field .ec-number small {
+  font-size: 11px;
+  pointer-events: none;
+  top: 50%;
+  transform: translateY(-50%);
+  position: absolute;
+  right: 11px;
+}
+.ec-profit .ec-field input:not([type='checkbox']):focus,
+.ec-profit .ec-field select:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--tint);
+}
+.ec-profit .ec-field input[aria-invalid='true'] {
+  border-color: var(--ec-loss);
+}
+.ec-profit .ec-warning {
+  color: var(--ec-loss);
+  font-size: 12px;
+}
+.ec-profit .ec-more {
+  width: 100%;
+  margin: 17px 0 0;
+  padding: 14px 0 4px;
+  border-top: 1px solid var(--line);
+  color: var(--accent);
+  font-weight: 500;
+  font-size: 13px;
+}
+.ec-profit .ec-more[aria-expanded='true'] svg,
+.ec-profit .ec-quote[open] > summary > svg:last-child {
+  transform: rotate(180deg);
+}
+.ec-profit .ec-results {
+  background: linear-gradient(160deg, var(--tint), var(--panel) 55%);
+  display: flex;
+  gap: 16px;
+  flex-direction: column;
+  align-self: stretch;
+}
+.ec-profit .ec-main-number {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  align-items: baseline;
+  margin-top: 12px;
+  color: var(--accent);
+}
+.ec-profit .ec-main-number > b {
+  font-weight: 650;
+  letter-spacing: -1.2px;
+  font-size: clamp(23px, 4.25cqw, 36px);
+  line-height: 1.2;
+}
+.ec-profit .ec-main-number > span {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ec-sand-ink);
+  background: var(--ec-sand);
+  border-radius: 7px;
+  padding: 4px 8px;
+}
+.ec-profit .ec-main-number > .ec-hit {
+  background: color-mix(in srgb, var(--ec-good) 10%, transparent);
+  color: var(--ec-good);
+}
+.ec-profit .ec-main-number > .ec-loss {
+  background: color-mix(in srgb, var(--ec-loss) 10%, transparent);
+  color: var(--ec-loss);
+}
+.ec-profit .ec-totals {
+  margin-top: 0;
+  padding: 15px 0 0;
+  border-top: 1px solid var(--line);
+  font-size: 12px;
+  color: var(--muted);
+}
+.ec-profit .ec-totals b {
+  display: block;
+  font-size: 18px;
+  color: var(--ink);
+  margin-top: 2px;
+}
+.ec-profit .ec-advice {
+  font-size: 13px;
+  border-radius: 10px;
+  color: var(--ink);
+  background: var(--soft);
+  padding: 10px 12px;
+  line-height: 1.7;
+  margin: 0;
+}
+.ec-profit .ec-check {
+  background: var(--ec-sand);
+  color: var(--ec-sand-ink);
+}
+.ec-profit .ec-actions {
+  flex-wrap: wrap;
+  margin-top: 12px;
+}
+.ec-profit .ec-results > .ec-actions {
+  margin-top: auto;
+}
+.ec-profit .ec-actions .btn {
+  padding: 9px 12px;
+  font-size: 13px;
+  flex: 1 1 auto;
+}
+.ec-profit .ec-results details {
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+.ec-profit .ec-results summary {
+  color: var(--muted);
+  font-size: 12px;
+}
+.ec-profit .ec-strip {
+  display: flex;
+  overflow: hidden;
+  border-radius: 6px;
+  height: 9px;
+  margin: 15px 0 12px;
+  gap: 2px;
+}
+.ec-profit .ec-breakdown {
+  display: grid;
+  gap: 6px;
+}
+.ec-profit .ec-breakdown > div {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+}
+.ec-profit .ec-breakdown i {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+}
+.ec-profit .ec-breakdown b {
+  margin-left: auto;
+}
+.ec-profit .ec-compare,
+.ec-profit .ec-quote {
+  margin-top: 14px;
+  scroll-margin: 28px;
+}
+.ec-profit .ec-table {
+  font-size: 13px;
+  margin-top: 13px;
+}
+.ec-profit .ec-table > div {
+  display: grid;
+  grid-template-columns: 1.6fr 1fr 1fr 1fr minmax(62px, 0.6fr);
+  align-items: center;
+  gap: 9px;
+  padding: 10px 9px;
+  border-top: 1px solid var(--line);
+  text-align: right;
+}
+.ec-profit .ec-table > .ec-th {
+  font-size: 12px;
+  color: var(--muted);
+  border: none;
+  padding-block: 6px;
+}
+.ec-profit .ec-table > .ec-base {
+  background: var(--soft);
+  font-weight: 500;
+  border-top: none;
+  border-radius: 9px;
+}
+.ec-profit .ec-table > .ec-base + div {
+  border-top: none;
+}
+.ec-profit .ec-table > div > span:first-child {
+  text-align: left;
+}
+.ec-profit .ec-table span small {
+  display: block;
+}
+.ec-profit .ec-table > div > span:last-child {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 9px;
+}
+.ec-profit .ec-table button:not(.ec-link) {
+  color: var(--muted);
+  display: inline-flex;
+  padding: 4px;
+}
+.ec-profit .ec-table button:not(.ec-link):hover {
+  color: var(--ec-loss);
+}
+.ec-profit .ec-table svg {
+  width: 14px;
+  height: 14px;
+}
+.ec-profit .ec-better {
+  color: var(--ec-good);
+}
+.ec-profit .ec-quote summary {
+  list-style: none;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ink);
+  flex-wrap: wrap;
+}
+.ec-profit .ec-quote summary::-webkit-details-marker {
+  display: none;
+}
+.ec-profit .ec-quote summary svg:last-child {
+  margin-left: auto;
+}
+.ec-profit .ec-quote-body {
+  margin-top: 4px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr);
+  gap: 18px;
+}
+.ec-profit .ec-wide {
+  grid-column: 1/-1;
+}
+.ec-profit .ec-paper {
+  font-weight: 400;
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 1.65;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  margin: 16px 0 0;
+  color: var(--ink);
+  background: var(--soft);
+  padding: 14px;
+  border-radius: 12px;
+}
+@container (max-width:740px) {
+  .ec-profit .ec-grid,
+  .ec-profit .ec-quote-body {
+    grid-template-columns: 1fr;
+  }
+  .ec-profit .ec-card {
+    padding: 16px;
+  }
+  .ec-profit .ec-grid {
+    gap: 12px;
+  }
+  .ec-profit .ec-main-number > b {
+    font-size: 30px;
+  }
+}
+@container (max-width:520px) {
+  .ec-profit .ec-switch button {
+    padding: 7px 9px;
+    gap: 5px;
+    font-size: 12px;
+  }
+  .ec-profit .ec-banner {
+    align-items: flex-start;
+    font-size: 12px;
+    padding: 10px 12px;
+  }
+  .ec-profit .ec-banner svg {
+    margin-top: 1px;
+  }
+  .ec-profit .ec-fields {
+    gap: 11px 9px;
+  }
+  .ec-profit .ec-card {
+    padding: 14px;
+  }
+  .ec-profit .ec-totals b {
+    font-size: 16px;
+  }
+  .ec-profit .ec-row strong {
+    font-size: 14px;
+  }
+  .ec-profit .ec-row select {
+    max-width: 100%;
+    padding: 6px;
+    font-size: 12px;
+  }
+  .ec-profit .ec-table > div {
+    font-size: 12px;
+    grid-template-columns: 1.15fr 1fr 1fr;
+    gap: 6px 8px;
+    padding-inline: 4px;
+  }
+  .ec-profit .ec-table > div > span:nth-child(4) {
+    grid-column: 1/3;
+    text-align: left;
+    color: var(--muted);
+    font-size: 11px;
+  }
+  .ec-profit .ec-table > div > span:nth-child(4)::before {
+    content: '比当前 ';
+  }
+  .ec-profit .ec-table > .ec-th > span:nth-child(n + 4),
+  .ec-profit .ec-table > .ec-base > span:nth-child(n + 4) {
+    display: none;
+  }
+  .ec-profit .ec-quote summary {
+    font-size: 14px;
+    gap: 6px;
+  }
+  .ec-profit .ec-quote summary small {
+    font-size: 11px;
+  }
+}
+@container (max-width:320px) {
+  .ec-profit .ec-nav {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .ec-profit .ec-switch button {
+    flex: 1;
+    justify-content: center;
+  }
+  .ec-profit .ec-inline {
+    justify-content: flex-end;
+  }
+  .ec-profit .ec-field .ec-number input[type='text'] {
+    padding-left: 7px;
+    padding-right: 32px;
+    font-size: 13px;
+  }
+  .ec-profit .ec-field .ec-number small {
+    font-size: 10px;
+    right: 6px;
+  }
+}

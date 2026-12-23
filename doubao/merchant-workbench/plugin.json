@@ -1,0 +1,19 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "merchant-operations-live",
+  "version": "3.1.0",
+  "description": "为工厂和网店准备的一站式跨境经营工作台，支持接手代运营、市场与竞品调研、买家开发、利润报价、短视频与社媒内容、上架、订单和广告复盘。",
+  "extensions": {
+    "com.doubao": {
+      "displayName": {
+        "zh": "跨境电商运营工作台 · 3.1",
+        "en": "Global Commerce Desk"
+      },
+      "displayDescription": {
+        "zh": "工厂找买家、核报价，网店查同行、做内容、跟订单。可查海外话题和每日汇率，从买家评论生成商品页和视频草稿。",
+        "en": "A practical workspace for exporters and online shops. Find buyers, prepare quotes, plan posts and manage orders."
+      },
+      "icon": "./com.doubao/assets/icon.png"
+    }
+  }
+}

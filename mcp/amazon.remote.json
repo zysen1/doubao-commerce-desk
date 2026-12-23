@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "amazonSellingPartner": {
+      "type": "streamable-http",
+      "url": "https://sellingpartner-ai.amazon.com/mcp"
+    }
+  }
+}

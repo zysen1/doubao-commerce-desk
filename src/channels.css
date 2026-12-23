@@ -1,0 +1,233 @@
+.cg-root {
+  container-type: inline-size;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.cg-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 0.83fr) minmax(0, 1.17fr);
+  gap: 18px;
+  align-items: start;
+}
+.cg-card {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  padding: 22px;
+  min-width: 0;
+}
+.cg-root .cg-head,
+.cg-root .cg-actions,
+.cg-taskhead,
+.cg-next,
+.cg-recommend button,
+.cg-group,
+.cg-next small,
+.cg-next button,
+.cg-group button,
+.cg-question button {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.cg-head h2 {
+  font-size: 17px;
+  line-height: 1.5;
+}
+.cg-head > svg {
+  color: var(--accent);
+  width: 20px;
+  height: 20px;
+}
+.cg-question {
+  border: 0;
+  min-width: 0;
+  padding: 0;
+  margin: 21px 0 0;
+}
+.cg-question legend {
+  font-weight: 600;
+  padding: 0;
+  margin-bottom: 9px;
+  font-size: 14px;
+}
+.cg-question > div,
+.cg-group > div,
+.cg-actions,
+.cg-next {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.cg-question button,
+.cg-group button {
+  font-size: 13px;
+  line-height: 1.5;
+  padding: 7px 11px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  gap: 5px;
+  text-align: left;
+}
+.cg-question button svg,
+.cg-next svg,
+.cg-group svg {
+  height: 15px;
+  width: 15px;
+}
+.cg-question button[aria-pressed='true'],
+.cg-group button[aria-pressed='true'],
+.cg-question button:hover,
+.cg-group button:hover {
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 36%, transparent);
+  background: var(--tint);
+}
+.cg-recommend {
+  border-top: 1px solid var(--line);
+  margin-top: 22px;
+  padding-top: 15px;
+}
+.cg-recommend button,
+.cg-next button {
+  font-weight: 600;
+  color: var(--accent);
+}
+.cg-recommend button {
+  margin-top: 3px;
+  justify-content: space-between;
+  width: 100%;
+}
+.cg-result {
+  padding: 0;
+  overflow: hidden;
+  scroll-margin-top: 72px;
+}
+.cg-high {
+  background: var(--tint);
+  padding: 20px 22px;
+}
+.cg-high .cg-head {
+  gap: 13px;
+}
+.cg-high h2 {
+  font-size: 20px;
+}
+.cg-high small,
+.cg-taskhead span {
+  color: var(--accent);
+}
+.cg-mark {
+  background: var(--panel);
+  color: var(--accent);
+  height: 46px;
+  width: 46px;
+  border-radius: 13px;
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+.cg-mark svg {
+  height: 23px;
+  width: 23px;
+}
+.cg-main {
+  padding: 19px 22px;
+}
+.cg-main p,
+.cg-high p {
+  font-size: 14px;
+  line-height: 1.75;
+  margin: 7px 0 0;
+}
+.cg-high p {
+  margin-top: 13px;
+}
+.cg-main .cg-actions {
+  margin-top: 14px;
+}
+.cg-taskhead {
+  justify-content: space-between;
+  margin: 20px 0 6px;
+  padding-top: 17px;
+  border-top: 1px solid var(--line);
+}
+.cg-taskhead span {
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.cg-task {
+  cursor: pointer;
+  display: flex;
+  align-items: flex-start;
+  font-weight: 400;
+  font-size: 13px;
+  gap: 10px;
+  padding: 6px 0;
+  line-height: 1.65;
+}
+.cg-task input[type='checkbox'] {
+  margin: 3px 0 0;
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+.cg-task input:checked + span {
+  color: var(--muted);
+}
+.cg-next {
+  margin-top: 13px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+  justify-content: space-between;
+}
+.cg-next button {
+  font-size: 13px;
+}
+.cg-other {
+  margin-top: 18px;
+}
+.cg-group {
+  margin-top: 13px;
+  align-items: baseline;
+}
+.cg-group small {
+  width: 95px;
+  flex: none;
+}
+.cg-group button {
+  padding: 6px 10px;
+}
+.cg-group svg {
+  color: var(--accent);
+}
+@container (max-width:745px) {
+  .cg-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 13px;
+  }
+  .cg-other {
+    margin-top: 13px;
+  }
+  .cg-card:not(.cg-result),
+  .cg-main,
+  .cg-high {
+    padding: 16px;
+  }
+  .cg-group {
+    flex-direction: column;
+  }
+  .cg-question {
+    margin-top: 15px;
+  }
+  .cg-recommend {
+    display: none;
+  }
+  .cg-high h2 {
+    font-size: 17px;
+  }
+  .cg-group button,
+  .cg-question button {
+    font-size: 12px;
+  }
+}

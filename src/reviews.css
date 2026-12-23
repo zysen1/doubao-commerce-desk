@@ -1,0 +1,81 @@
+.reviewDesk {
+  overflow-wrap: anywhere;
+}
+.reviewInput {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+  padding: clamp(14px, 3vw, 24px);
+}
+.reviewInput textarea {
+  margin: 16px 0 12px;
+}
+.reviewInput h2,
+.reviewBar,
+.reviewButtons,
+.reviewFilters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.reviewInput h2 svg,
+.reviewQuote input:checked + span small {
+  color: var(--accent);
+}
+.reviewBar {
+  justify-content: space-between;
+}
+.reviewFilters button {
+  padding: 6px 12px;
+  font-size: 13px;
+  background: var(--soft);
+  border: 1px solid transparent;
+  border-radius: 20px;
+}
+.reviewFilters button[aria-pressed='true'] {
+  color: var(--accent);
+  border-color: currentColor;
+  background: var(--tint);
+}
+.reviewFilters b {
+  margin-left: 4px;
+  font-variant-numeric: tabular-nums;
+}
+.reviewAction {
+  margin: 16px 0 4px;
+  padding: 12px 16px;
+  background: var(--tint);
+  border-radius: 12px;
+}
+.reviewAction .hint {
+  margin-bottom: 0;
+  color: var(--ink);
+}
+.reviewQuote {
+  display: grid;
+  align-items: start;
+  grid-template-columns: 18px minmax(0, 1fr);
+  gap: 10px;
+  cursor: pointer;
+  padding: 14px 6px;
+  border-bottom: 1px solid var(--line);
+}
+.reviewQuote:hover {
+  background: var(--soft);
+}
+.reviewQuote input {
+  width: 16px;
+  height: 16px;
+  margin: 3px 0 0;
+}
+.reviewQuote span[dir] {
+  white-space: pre-wrap;
+}
+.reviewQuote small {
+  display: block;
+  margin-top: 4px;
+}
+.reviewQuote + .reviewBar {
+  margin-top: 14px;
+}
