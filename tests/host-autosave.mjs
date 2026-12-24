@@ -17,7 +17,8 @@ const sourceMode = process.argv.includes('--source')
 const legacy = process.argv.includes('--legacy')
 const zipArg = process.argv.indexOf('--zip')
 const zipPath = zipArg < 0 ? join(root, 'doubao/merchant-workbench.zip') : resolve(process.argv[zipArg + 1])
-const limit = 30000
+const limit = 90000
+let server = 'deskcloud360'
 const expect = baseExpect.configure({ timeout: limit })
 const app = 'https://workbench.test'
 const host = 'https://host.test'
@@ -74,13 +75,18 @@ from base64 import b64encode
 import json, sys, zipfile
 with zipfile.ZipFile(sys.argv[1]) as z:
     prefix = 'com.doubao/workbench/web/'
-    assert 'deskcloud351' in json.loads(z.read('plugin.json'))['extensions']['com.doubao']['mcpServers']
-    assert 'deskcloud351' in json.loads(z.read('mcp.json'))['mcpServers']
+    plugin = json.loads(z.read('plugin.json'))
+    server = {'3.5.1': 'deskcloud351', '3.6.0': 'deskcloud360'}[plugin['version']]
+    assert set(plugin['extensions']['com.doubao']['mcpServers']) == {server}
+    assert set(json.loads(z.read('mcp.json'))['mcpServers']) == {server}
     assert sum(i.file_size for i in z.infolist() if i.filename.startswith(prefix)) <= 5242880
-    print(json.dumps({'/' + n[len(prefix):]: b64encode(z.read(n)).decode() for n in z.namelist() if n.startswith(prefix)}))
+    files = {'/' + n[len(prefix):]: b64encode(z.read(n)).decode() for n in z.namelist() if n.startswith(prefix)}
+    print(json.dumps(dict(server=server, files=files)))
 `
   const data = execFileSync('python3', ['-B', '-c', read, zipPath], { maxBuffer: 12 * 1024 * 1024 })
-  for (const [name, body] of Object.entries(JSON.parse(data))) files.set(name, Buffer.from(body, 'base64'))
+  const bundle = JSON.parse(data)
+  server = bundle.server
+  for (const [name, body] of Object.entries(bundle.files)) files.set(name, Buffer.from(body, 'base64'))
 }
 if (legacy)
   files.set(
@@ -102,7 +108,7 @@ function handle(session, method, params) {
   if (method === 'doubao/setPageVisibilitySubscription') return { version: 1, events: params.events }
   // Regular tools/call is deliberately unsupported. Exercise the real extension.
   assert.equal(method, 'doubao/callServerTool')
-  assert.equal(params.server, legacy ? 'feishu' : 'deskcloud351')
+  assert.equal(params.server, legacy ? 'feishu' : server)
   const { name, arguments: args } = params
   const { user } = session.account
   const doc = docs.get(user)

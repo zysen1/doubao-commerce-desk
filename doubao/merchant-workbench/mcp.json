@@ -1,6 +1,6 @@
 {
   "mcpServers": {
-    "deskcloud351": {
+    "deskcloud360": {
       "type": "streamable-http",
       "url": "https://mcp.feishu.cn/mcp",
       "headers": {

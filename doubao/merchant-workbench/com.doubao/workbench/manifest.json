@@ -293,6 +293,29 @@
               }
             }
           ]
+        },
+        {
+          "id": "private-setup",
+          "text": "我的飞书存档",
+          "action": {
+            "type": "select-resource",
+            "target": {
+              "type": "skill",
+              "name": "merchant-private-setup"
+            }
+          },
+          "items": [
+            {
+              "text": "建立个人存档",
+              "action": {
+                "type": "prefill",
+                "target": {
+                  "type": "prompt",
+                  "content": "请在本机使用 merchant-private-setup 技能，通过 Lark CLI 用我当前的飞书账号创建仅本人可访问的飞书妙搭存档，生成可导入豆包工作的个人工作台包。只做建档，不读取或迁移业务数据。"
+                }
+              }
+            }
+          ]
         }
       ]
     }

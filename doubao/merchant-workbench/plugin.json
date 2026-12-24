@@ -1,23 +1,23 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
-  "name": "merchant-cloud-v351",
-  "version": "3.5.1",
+  "name": "merchant-cloud-v360",
+  "version": "3.6.0",
   "description": "为工厂和网店准备的一站式跨境经营工作台，支持接手代运营、市场与竞品调研、买家开发、利润报价、短视频与社媒内容、上架、订单和广告复盘。",
   "extensions": {
     "com.doubao": {
       "displayName": {
-        "zh": "跨境电商运营工作台 · 3.5.1",
-        "en": "Global Commerce Desk 3.5"
+        "zh": "跨境电商运营工作台 · 3.6",
+        "en": "Global Commerce Desk 3.6"
       },
       "displayDescription": {
-        "zh": "工厂找客户、做报价，网店做内容、跟订单。授权后，首次编辑会把项目存到你本人的飞书云文档。",
+        "zh": "找海外买家、算报价、做内容。授权后编辑即存到本人的飞书云文档。若企业限制连接，可在「我的项目」用 Lark CLI 建立个人存档。",
         "en": "A practical workspace for exporters and online shops. Find buyers, prepare quotes, plan posts and manage orders."
       },
       "icon": "./com.doubao/assets/icon.png",
       "mcpServers": {
-        "deskcloud351": {
+        "deskcloud360": {
           "displayName": {
-            "zh": "跨境项目 · 飞书 3.5"
+            "zh": "跨境项目 · 我的云文档 3.6"
           },
           "displayDescription": {
             "zh": "用本人账号授权。首次编辑时在你的飞书云空间创建存档，自动保存商品、客户、报价和草稿。请勿分享存档。"

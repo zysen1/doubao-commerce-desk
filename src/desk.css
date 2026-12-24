@@ -1081,6 +1081,25 @@ button.od-search,
 .od-device div {
   flex: 1 1 240px;
 }
+.od-private-setup,
+.od-setup-buttons {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.od-private-setup {
+  flex: 1 0 100%;
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+.od-private-setup p {
+  line-height: 1.55;
+}
+.od-private-setup button:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
 .od-resume {
   background: var(--tint);
   color: var(--accent);

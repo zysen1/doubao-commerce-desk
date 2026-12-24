@@ -28,6 +28,7 @@ const fault = (code) => Object.assign(new Error(code), { code })
 const same = (a, b) => a?.project === b?.project && JSON.stringify(a?.view) === JSON.stringify(b?.view)
 const known = {
   AUTH: '请先在豆包工作中授权存档服务。若企业限制授权，请联系管理员。',
+  CONFIG: '个人包的存档配置无效。请重新导入本人生成的完整个人包。',
   NETWORK: '连接中断，尚未确认最新改动。',
   FORMAT: '存档服务返回的格式无法核对。',
   IDENTITY: '账号已切换或身份无法核实。已暂停写入，请切回原账号或退出工作台再重开。',
@@ -35,6 +36,12 @@ const known = {
   CONFLICT: '存档已变更，已暂停写入以免覆盖其他进度。',
   QUOTA: '存档空间不足或项目过大，上一份已确认的进度仍保留。',
   UNSUPPORTED: '此环境不支持本机自动保存。',
+}
+const setupRequest =
+  '请在本机使用 merchant-private-setup 技能，通过 Lark CLI 用我当前的飞书账号创建仅本人可访问的飞书妙搭存档，生成可导入豆包工作的个人工作台包。只做建档，不读取或迁移业务数据，不在会话中索要或展示登录凭据。'
+const cloudIssue = {
+  AUTH: '飞书云文档尚未授权。请在豆包工作中授权本人飞书账号，再点「重新连接」。',
+  NETWORK: '暂时连不上飞书云文档。请检查网络后点「重新连接」，确认最新进度。',
 }
 function restore(record) {
   const value = record?.value
@@ -48,6 +55,8 @@ function restore(record) {
 }
 export function useDevice(snapshot, notify, embedded = false, host, resume, hasUpdates = false) {
   const [info, show] = useState({ status: 'reading' })
+  const [setup, setSetup] = useState({})
+  const sending = useRef(false)
   const current = useRef(snapshot),
     first = useRef(snapshot),
     ctx = useRef(null)
@@ -138,6 +147,9 @@ export function useDevice(snapshot, notify, embedded = false, host, resume, hasU
     try {
       const bridge = embedded ? await host : null
       if (x !== ctx.current) return
+      x.cloud = !!bridge?.cloud
+      x.privateDesk = !!bridge?.privateDesk
+      if (bridge?.invalidConnector) throw fault('CONFIG')
       if (embedded && !bridge?.projectCall) throw fault('AUTH')
       x.shared = !!bridge?.shared
       x.direct = !!bridge?.direct
@@ -201,7 +213,10 @@ export function useDevice(snapshot, notify, embedded = false, host, resume, hasU
             value: v.project,
           })
         } else adopt(x, v)
-      } else if (rec || (embedded && ((!x.shared && !x.direct) || (confirmOwner.current && changed.current)))) {
+      } else if (
+        rec ||
+        (embedded && ((!x.shared && !x.direct) || (confirmOwner.current && changed.current)))
+      ) {
         transition(x, { status: 'idle' })
       } else {
         x.on = true
@@ -242,9 +257,32 @@ export function useDevice(snapshot, notify, embedded = false, host, resume, hasU
       else void write(x)
     }
   }, [snapshot, hasUpdates])
+  const canSetUp = !!(embedded && ctx.current?.cloud && info.status === 'error' && cloudIssue[info.code])
+  async function requestSetup() {
+    if (!canSetUp || sending.current || setup.sent) return
+    sending.current = true
+    setSetup({ pending: true })
+    try {
+      const bridge = await host
+      // Never include project state, personal identifiers, or login details in chat.
+      await bridge.send(setupRequest)
+      setSetup({ sent: true, note: '已提交建档请求。请在豆包会话中查看进度，完成后导入个人包。' })
+      notify('已提交建档请求，请在豆包会话中查看进度。')
+    } catch (error) {
+      const note = error?.message || '未能发送建档请求，请检查豆包会话。'
+      setSetup({ note })
+      notify(note)
+    } finally {
+      sending.current = false
+    }
+  }
   return {
     info,
     embedded,
+    canSetUp,
+    requestSetup,
+    setup,
+    privateDesk: ctx.current?.privateDesk,
     personal: ctx.current?.store?.kind === 'archive',
     shared: ctx.current?.shared,
     notion: ctx.current?.notion,
@@ -265,30 +303,74 @@ export function useDevice(snapshot, notify, embedded = false, host, resume, hasU
     flush: () => write(ctx.current),
   }
 }
+
+function PrivateSetup({ device }) {
+  const [confirm, setConfirm] = useState(false)
+  const { pending, sent, note } = device.setup
+  return (
+    <section className="od-private-setup" aria-label="个人存档">
+      <div>
+        <b>{confirm ? '确认发送建档请求？' : '也可用飞书妙搭单独建档'}</b>
+        <p>
+          {confirm
+            ? '豆包将在本机通过 Lark CLI，使用当前飞书账号创建仅本人可访问的妙搭项目。只发送固定建档指令，不发送业务数据或登录信息。'
+            : note || '需要在本机登录飞书。建档请求不发送业务数据。'}
+        </p>
+        {!sent && <p>首次需在豆包工作额外导入一次个人包。现有内容不会自动迁移，请先导出项目。</p>}
+      </div>
+      {!sent &&
+        (confirm ? (
+          <span className="od-setup-buttons">
+            <button className="btn" onClick={() => setConfirm(false)}>
+              取消
+            </button>
+            <button
+              className="btn primary"
+              onClick={() => {
+                setConfirm(false)
+                void device.requestSetup()
+              }}
+            >
+              确认发送建档请求
+            </button>
+          </span>
+        ) : (
+          <button className="btn" disabled={pending} onClick={() => setConfirm(true)}>
+            {pending ? '正在发送…' : '用 Lark CLI 建个人存档'}
+          </button>
+        ))}
+    </section>
+  )
+}
+
 export function DeviceRow({ device, resume }) {
   const { info, enable, remove, embedded, retry } = device
   const [confirm, C] = useState('')
   const { status, at, value, text } = info
-  const where = device.notion
-    ? 'Notion'
-    : device.shared
-      ? '商家云存档'
-      : device.personal
-        ? '飞书妙搭'
-        : embedded
-          ? '飞书'
-          : '这台设备'
+  const where = device.privateDesk
+    ? '飞书妙搭'
+    : device.notion
+      ? 'Notion'
+      : device.shared
+        ? '商家云存档'
+        : device.personal
+          ? '飞书妙搭'
+          : embedded
+            ? '飞书'
+            : '这台设备'
   const name = value?.products.find((p) => p.id === value.active)?.name
   const choice = status === 'resume'
   const message = {
     reading: '正在检查上次的存档…',
-    ready: device.shared
-      ? '已连接。首次编辑后，商品、客户、报价和草稿会自动保存到当前飞书账号。'
-      : device.notion
-        ? '首次编辑后自动保存到当前 Notion 工作区的私人页面。请勿分享或移动存档。'
-        : embedded
-          ? '首次编辑后自动保存到你本人的飞书云文档。请勿分享、改名或移动存档。'
-          : '第一次编辑后将保存到当前浏览器。下次请在同一个浏览器打开。',
+    ready: device.privateDesk
+      ? '已连接。首次编辑后，项目会自动保存到你本人的飞书妙搭。下次请用同一飞书账号打开这个个人包。'
+      : device.shared
+        ? '已连接。首次编辑后，商品、客户、报价和草稿会自动保存到当前飞书账号。'
+        : device.notion
+          ? '首次编辑后自动保存到当前 Notion 工作区的私人页面。请勿分享或移动存档。'
+          : embedded
+            ? '首次编辑后自动保存到你本人的飞书云文档。请勿分享、改名或移动存档。'
+            : '第一次编辑后将保存到当前浏览器。下次请在同一个浏览器打开。',
     saved:
       '下次打开时，自动回到上次的项目与页面。' +
       (device.notion
@@ -298,16 +380,18 @@ export function DeviceRow({ device, resume }) {
           : '清理浏览器站点数据会移除本机存档。'),
     saving: '正在保存最新进度，显示「已自动保存」后可关闭。',
     resume: '找到「' + name + '」的存档。打开前请先备份本次改动。',
-    idle: device.notion
-      ? '请确认当前 Notion 账号和工作区。开启后将把本次改动保存到该账号的私人页面。'
-      : device.shared
-        ? '请确认当前飞书账号。开启后将把本次改动保存到该账号的商家存档。'
-        : device.personal
-          ? '开启后，商品、客户、草稿和当前页面将保存在本人的飞书妙搭存档中。'
-          : embedded
-            ? '首次开启会把本项目的商品、客户、草稿与进度保存到你本人的飞书云文档。请勿分享或改动存档文档。'
-            : '本机副本已关闭。开启后下次可直接继续。',
-    error: text + ' 可以继续编辑，离开前请先下载备份。',
+    idle: device.privateDesk
+      ? '请确认当前飞书账号。开启后将把本次改动保存到你本人的飞书妙搭。'
+      : device.notion
+        ? '请确认当前 Notion 账号和工作区。开启后将把本次改动保存到该账号的私人页面。'
+        : device.shared
+          ? '请确认当前飞书账号。开启后将把本次改动保存到该账号的商家存档。'
+          : device.personal
+            ? '开启后，商品、客户、草稿和当前页面将保存在本人的飞书妙搭存档中。'
+            : embedded
+              ? '首次开启会把本项目的商品、客户、草稿与进度保存到你本人的飞书云文档。请勿分享或改动存档文档。'
+              : '本机副本已关闭。开启后下次可直接继续。',
+    error: (device.canSetUp ? cloudIssue[info.code] : text) + ' 可以继续编辑，离开前请先下载备份。',
   }[status]
   return (
     <section className="od-device" aria-live="polite">
@@ -325,7 +409,7 @@ export function DeviceRow({ device, resume }) {
             {new Date(at).toLocaleString('zh-CN')} · 第 {info.rev} 版
           </small>
         )}
-        {device.shared && (
+        {device.shared && !device.privateDesk && (
           <p>
             请用本人账号。每个账号保留一个最新项目，其他商家无法查看。存档服务由工作台提供方管理，请勿填写密码或未获授权的资料。
           </p>
@@ -371,7 +455,7 @@ export function DeviceRow({ device, resume }) {
             </button>
           )}
           {status === 'error' && (
-            <button className="btn" onClick={retry}>
+            <button className="btn" onClick={retry} disabled={device.setup?.pending}>
               重新连接
             </button>
           )}
@@ -382,6 +466,7 @@ export function DeviceRow({ device, resume }) {
           )}
         </>
       )}
+      {device.canSetUp && <PrivateSetup device={device} />}
     </section>
   )
 }

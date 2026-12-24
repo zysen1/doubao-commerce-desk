@@ -6,18 +6,28 @@ import { DoubaoExtensions } from '@doubao-dev/doubao-mcp-extensions'
 const service =
   typeof document === 'undefined' ? null : document.querySelector('meta[name="project-service"]')?.content
 const personal = service === 'archive'
-const shared = service === 'merchant'
+const privateDesk = service === 'private360'
+const cloud = service === 'cloud'
+const shared = service === 'merchant' || privateDesk
 const notion = service === 'notion'
-const direct = notion || service === 'cloud'
-const server = shared
-  ? 'deskteam351'
-  : personal
-    ? 'archive'
-    : notion
-      ? 'desknotion351'
-      : direct
-        ? 'deskcloud351'
-        : 'feishu'
+const direct = notion || cloud
+// A missing or malformed personal connector must not fall back to any other store.
+function privateConnector() {
+  const tags = document.querySelectorAll('meta[name="project-connector"]')
+  const alias = tags.length === 1 ? tags[0].content : ''
+  return /^deskprivate[0-9a-f]{12}$/.test(alias) ? alias : null
+}
+const server = privateDesk
+  ? privateConnector()
+  : shared
+    ? 'deskteam351'
+    : personal
+      ? 'archive'
+      : notion
+        ? 'desknotion351'
+        : cloud
+          ? 'deskcloud360'
+          : 'feishu'
 const archiveTools =
   personal || shared
     ? new Set(['project_read', 'project_save'])
@@ -42,16 +52,18 @@ function report(changes = {}) {
 async function start() {
   const app = new App(
     {
-      name: notion
-        ? 'merchant-notion-v351'
-        : direct
-          ? 'merchant-cloud-v351'
-          : shared
-            ? 'merchant-operations-v351'
-            : personal
-              ? 'merchant-archive-v340'
-              : 'merchant-operations-v340',
-      version: shared || direct ? '3.5.1' : '3.4.0',
+      name: privateDesk
+        ? 'merchant-private-' + (server?.slice(-12) || 'invalid')
+        : notion
+          ? 'merchant-notion-v351'
+          : cloud
+            ? 'merchant-cloud-v360'
+            : shared
+              ? 'merchant-operations-v351'
+              : personal
+                ? 'merchant-archive-v340'
+                : 'merchant-operations-v340',
+      version: cloud || privateDesk ? '3.6.0' : shared || direct ? '3.5.1' : '3.4.0',
     },
     { availableDisplayModes: ['fullscreen'] },
     { autoResize: false },
@@ -67,15 +79,19 @@ async function start() {
   return {
     capabilities: caps,
     personal,
+    cloud,
+    privateDesk,
+    invalidConnector: privateDesk && !server,
     shared,
     direct,
     notion,
-    projectCall: ext.workbench?.callServerTool
-      ? async (name, args) => {
-          if (!archiveTools.has(name)) throw new Error('不支持的存档操作')
-          return ext.workbench.callServerTool({ server, name, arguments: args }, { timeout: 45000 })
-        }
-      : null,
+    projectCall:
+      server && ext.workbench?.callServerTool
+        ? async (name, args) => {
+            if (!archiveTools.has(name)) throw new Error('不支持的存档操作')
+            return ext.workbench.callServerTool({ server, name, arguments: args }, { timeout: 45000 })
+          }
+        : null,
     onLeave: ext.pageVisibility?.isSupported() ? (cb) => ext.pageVisibility.onPageLeave(cb) : null,
     async send(text, imageDataURL) {
       if (!caps.message || (Object.keys(caps.message).length && !caps.message.text)) {

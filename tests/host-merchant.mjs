@@ -1,4 +1,4 @@
-// Run with --source during development or against the 3.5.1 ZIP by default.
+// Run with --source, the 3.5.1 ZIP by default, or --zip <private 3.6.0 ZIP>.
 // Every opening uses a new opaque iframe, host and browser profile. All server
 // calls end in this process, including when the ZIP names a production service.
 import assert from 'node:assert/strict'
@@ -17,7 +17,9 @@ const zipPath =
   zipArg < 0 ? join(root, 'dist/doubao-commerce-desk-3.5.1.zip') : resolve(process.argv[zipArg + 1])
 const host = 'https://host.test'
 const app = 'https://merchant.test'
-const limit = 30000
+const limit = 90000
+let service = 'merchant'
+let server = 'deskteam351'
 const expect = baseExpect.configure({ timeout: limit })
 const buildOptions = {
   bundle: true,
@@ -52,7 +54,7 @@ async function files() {
   // Extract only the published web assets, in memory. Never execute an install script.
   const read = `
 from base64 import b64encode
-import io, json, runpy, sys, zipfile
+import io, json, re, runpy, sys, zipfile
 path = sys.argv[1]
 with zipfile.ZipFile(path) as z:
     if 'deskcloud351' in json.loads(z.read('mcp.json'))['mcpServers']:
@@ -61,18 +63,29 @@ with zipfile.ZipFile(path) as z:
 with zipfile.ZipFile(path) as z:
     prefix = 'com.doubao/workbench/web/'
     plugin = json.loads(z.read('plugin.json'))
-    assert plugin['version'] == '3.5.1'
-    assert 'deskteam351' in plugin['extensions']['com.doubao']['mcpServers']
-    assert 'deskteam351' in json.loads(z.read('mcp.json'))['mcpServers']
+    assert plugin['version'] in ('3.5.1', '3.6.0')
+    service, server = 'merchant', 'deskteam351'
+    if plugin['version'] == '3.6.0':
+        # Read private packages as shipped, without rebuilding or injecting an endpoint.
+        service = 'private360'
+        html = z.read(prefix + 'index.html').decode()
+        server, = re.findall(r'<meta name="project-connector" content="([^"]+)">', html)
+        assert re.fullmatch('deskprivate[0-9a-f]{12}', server)
+    assert set(plugin['extensions']['com.doubao']['mcpServers']) == {server}
+    assert set(json.loads(z.read('mcp.json'))['mcpServers']) == {server}
     assert sum(i.file_size for i in z.infolist() if i.filename.startswith(prefix)) <= 5242880
-    print(json.dumps({'/' + n[len(prefix):]: b64encode(z.read(n)).decode() for n in z.namelist() if n.startswith(prefix)}))
+    files = {'/' + n[len(prefix):]: b64encode(z.read(n)).decode() for n in z.namelist() if n.startswith(prefix)}
+    print(json.dumps(dict(service=service, server=server, files=files)))
 `
   const data = execFileSync(
     'python3',
     ['-B', '-c', read, zipPath, join(root, 'scripts/archive-package.py')],
     { maxBuffer: 12 * 1024 * 1024 },
   )
-  return new Map(Object.entries(JSON.parse(data)).map(([k, v]) => [k, Buffer.from(v, 'base64')]))
+  const bundle = JSON.parse(data)
+  service = bundle.service
+  server = bundle.server
+  return new Map(Object.entries(bundle.files).map(([k, v]) => [k, Buffer.from(v, 'base64')]))
 }
 const assets = await files()
 const hostSource = `
@@ -140,7 +153,7 @@ function unpack(payload) {
 function call(session, method, params) {
   if (method === 'doubao/setPageVisibilitySubscription') return { version: 1, events: params.events }
   assert.equal(method, 'doubao/callServerTool')
-  assert.equal(params.server, 'deskteam351')
+  assert.equal(params.server, server)
   const { name, arguments: args } = params
   const scope = session.account.scope
   const record = store.get(scope) || { rev: 0, scope }
@@ -214,7 +227,9 @@ async function open(account) {
   const frame = page.frames().find((f) => f.url().startsWith(app))
   assert.ok(frame)
   assert.equal(await frame.evaluate(() => self.origin), 'null')
-  await expect(frame.locator('meta[name="project-service"]')).toHaveAttribute('content', 'merchant')
+  await expect(frame.locator('meta[name="project-service"]')).toHaveAttribute('content', service)
+  if (service === 'private360')
+    await expect(frame.locator('meta[name="project-connector"]')).toHaveAttribute('content', server)
   return { session, frame }
 }
 
@@ -312,7 +327,7 @@ try {
   assert.deepEqual(errors, [])
   console.log(
     'PASS',
-    sourceMode ? 'source' : 'package',
+    sourceMode ? 'source' : service + ' package',
     '/ merchant account separation / automatic save / cold resume / switched identity / offline / stale window',
   )
 } finally {

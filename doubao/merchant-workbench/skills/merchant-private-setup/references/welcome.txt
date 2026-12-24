@@ -1,0 +1,47 @@
+import React from 'react';
+
+export default function Home() {
+  return (
+    <main
+      style={{
+        maxWidth: 620,
+        margin: '11vh auto',
+        padding: '0 28px',
+        color: '#172943',
+        fontFamily: 'system-ui',
+      }}
+    >
+      <svg viewBox="0 0 48 48" width="48" aria-hidden="true">
+        <rect width="48" height="48" rx="13" fill="#245BE7" />
+        <path fill="#fff" d="M7 20 40 9l-10 31-7-11 12-14-16 11-12-6z" />
+      </svg>
+      <p style={{ fontSize: 14, color: '#345ea8', marginTop: 23 }}>
+        跨境电商运营工作台
+      </p>
+      <h1 style={{ fontSize: 32, fontWeight: 650, margin: '8px 0 18px' }}>
+        用同一个账号，接着上次做
+      </h1>
+      <p style={{ lineHeight: 1.9, fontSize: 16 }}>
+        在豆包工作中导入「跨境电商运营工作台 · 我的飞书」，使用自己的飞书账号授权。编辑后，等右上角出现「已自动保存」再关闭。下次打开会回到上次的项目和页面。
+      </p>
+      <section
+        style={{
+          lineHeight: 1.85,
+          fontSize: 14,
+          color: '#475e78',
+          borderTop: '1px solid #e2e9f2',
+          marginTop: 26,
+          paddingTop: 18,
+        }}
+      >
+        <h2 style={{ fontSize: 18, color: '#1d3550' }}>哪些信息会保存</h2>
+        <p>
+          这个专属应用在你的飞书妙搭里保存一份最新项目，包含商品、客户跟进、报价、草稿和页面进度。请保持应用仅自己可访问。应用管理员具备后台数据管理权限。
+        </p>
+        <p>
+          请使用本人账号，勿填写密码、支付资料或未获授权的客户信息。多人共用同一飞书账号会共用存档。更换账号前请退出工作台。图片较大或网络异常时以页面提示为准，请及时备份。
+        </p>
+      </section>
+    </main>
+  );
+}

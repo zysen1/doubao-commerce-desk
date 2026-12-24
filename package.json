@@ -1,12 +1,12 @@
 {
   "name": "doubao-commerce-desk",
   "private": true,
-  "version": "3.5.1",
+  "version": "3.6.0",
   "type": "module",
   "scripts": {
     "build": "node scripts/build.mjs",
-    "test": "node --test tests/*.test.js mcp/*.test.mjs && python3 -B -m unittest radar.test_radar",
-    "test:browser": "node doubao/verify-host.mjs && node doubao/verify-host.mjs --app && node tests/check-v3.mjs && node tests/live.mjs && node tests/path-leads.mjs && node tests/lead-pricing.mjs && node tests/path-retail.mjs && node tests/continuity.mjs && node tests/host-autosave.mjs && node tests/host-merchant.mjs --zip doubao/merchant-workbench.zip && node tests/host-notion.mjs && node tests/merchant.mjs && node tests/marketing.mjs",
+    "test": "node --test tests/*.test.js mcp/*.test.mjs && python3 -B -m unittest radar.test_radar && python3 -B tests/test_personalize.py && python3 -B tests/test_provision.py",
+    "test:browser": "node doubao/verify-host.mjs && node doubao/verify-host.mjs --app && node tests/check-v3.mjs && node tests/live.mjs && node tests/path-leads.mjs && node tests/lead-pricing.mjs && node tests/path-retail.mjs && node tests/continuity.mjs && node tests/host-autosave.mjs && node tests/host-merchant.mjs && node tests/host-private-setup.mjs --zip doubao/merchant-workbench.zip && node tests/host-notion.mjs && node tests/merchant.mjs && node tests/marketing.mjs",
     "mcp": "node mcp/server.mjs"
   },
   "dependencies": {

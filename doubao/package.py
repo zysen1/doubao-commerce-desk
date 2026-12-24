@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Assemble Doubao workbench and chat-only packages. Never logs in or uploads."""
 import argparse
+import hashlib
 from html.parser import HTMLParser
 import json
 import os
@@ -168,7 +169,7 @@ def prepare(with_web=True, folder=ROOT / 'native-build'):
             for ref in re.findall(r'\]\((\./[^)]+)\)',text):
                 require('..' not in Path(ref).parts and (file.parent/ref).is_file(), f'附录未找到 {name}/{ref}')
         package[file.relative_to(BENCH)] = file.read_bytes()
-    require(len(skill_names)==8, '本工作台应提供 8 个技能')
+    require(len(skill_names)==9 and 'merchant-private-setup' in skill_names, '须保留 8 个业务技能和个人建档技能')
     chat = {}
     chat_meta = json.loads(encode(meta))
     chat_meta['name'] = 'merchant-plugin'
@@ -184,6 +185,8 @@ def prepare(with_web=True, folder=ROOT / 'native-build'):
             path = Path('skills') / path.parts[1].replace('merchant-', 'merchant-chat-',1) / Path(*path.parts[2:])
             if path.name == 'SKILL.md':
                 data = data.replace(b'\nname: merchant-',b'\nname: merchant-chat-',1)
+        if 'merchant-chat-private-setup' in path.parts:
+            continue
         chat[path] = data
         put(CHAT/path,data)
     if with_web:
@@ -212,6 +215,13 @@ def prepare(with_web=True, folder=ROOT / 'native-build'):
         package.update(web)
         for path, data in web.items():
             put(BENCH/path, data)
+        # The local skill checks every asset it will copy to the final personal ZIP.
+        # Never include login details, progress files or a customer-specific endpoint.
+        setup = Path('skills/merchant-private-setup')
+        index = {path.as_posix(): hashlib.sha256(data).hexdigest()
+                 for path, data in sorted(package.items()) if setup not in path.parents}
+        package[setup/'references/files.json'] = encode(index)
+        put(BENCH/setup/'references/files.json',encode(index))
     return package, chat
 
 
