@@ -190,6 +190,8 @@ function Select({ value, items, onChange, label }) {
   )
 }
 function summarize(title, body, m) {
+  if (title.startsWith('查找') && body.includes('导入客户表'))
+    return '只查公开来源。复制豆包返回的表格，在「导入客户表」粘贴并核对，确认后入库。不会联系买家。'
   if (title.endsWith('豆包精修'))
     return '豆包会根据商品资料改写正文。收到结果后，复制需要的部分，点「粘贴豆包成稿」即可保留。'
   if (title.includes('秒') && title.includes('短片'))
@@ -226,6 +228,7 @@ function App() {
     [tracking, setTracking] = useState(null),
     [packing, setPacking] = useState(false)
   const [entry, setEntry] = useState(null),
+    [priceView, setPriceView] = useState(null),
     [breadcrumb, crumb] = useState(null)
   const [input, setInput] = useState({ value: '', photoInput: null })
   const mode = s.mode === 'shop' ? 'shop' : 'factory'
@@ -269,6 +272,7 @@ function App() {
     if (id === 'home' || id === 'projects' || id === breadcrumb) crumb(null)
     else if (['route', 'handover'].includes(page)) crumb(page)
     setEntry(null)
+    setPriceView(null)
     if (labels[id] && id !== 'handover' && page !== id) {
       set((old) => ({
         ...old,
@@ -481,6 +485,7 @@ function App() {
   const weekProps = { ...mk, ...area('plan-' + active + '-' + market) }
   const showClip = () => M({ id: 'clip' })
   const switchProduct = (id) => {
+    if (priceView && id !== active) leaveTrial()
     setTracking(null)
     T(null)
     patch({ active: id })
@@ -567,8 +572,27 @@ function App() {
   }
   const device = useDevice(s, toast)
   const restoreDevice = () => M({ id: 'load', device: true, value: device.info.value })
-  const common = { ...mk, mode, photo: assets(product)[0]?.[0], run, addImage }
+  const common = { ...mk, mode, updateProduct, photo: assets(product)[0]?.[0], run, addImage }
   const scope = (name) => ({ ...common, ...area(name + '-' + active + '-' + market) })
+  const leads = scope('leads')
+  const trialRow =
+    priceView?.active === active && priceView.market === market ? leads.state.buffers?.[priceView.view] : null
+  function openTrial(view) {
+    go('profit')
+    setPriceView({ active, market, view })
+  }
+  function patchInquiry(change) {
+    const { view } = priceView
+    leads.update((prev) => {
+      const row = prev.buffers?.[view]
+      if (!row) return prev
+      return { ...prev, buffers: { ...prev.buffers, [view]: { ...row, ...change(row) } } }
+    })
+  }
+  function leaveTrial(view = 'list') {
+    go('leads')
+    setEntry(view)
+  }
   const hasUpdates = Boolean(
     products.some((p) => !isDemo(p) || p.images.length) ||
     drafts.length ||
@@ -599,6 +623,7 @@ function App() {
               value={market}
               items={markets}
               onChange={(m) => {
+                if (priceView && m !== market) leaveTrial()
                 patch({ market: m, products: products.map((p) => switchListing(p, market, m)) })
                 setTracking(null)
                 T(null)
@@ -700,8 +725,24 @@ function App() {
       )}
       {page === 'route' && <Route key={active + market} {...scope('route')} />}
       {page === 'handover' && <Transfer {...common} {...area('handover')} />}
-      {page === 'profit' && <Profit key={active + market + mode} {...scope('profit')} />}
-      {page === 'leads' && <Leads key={active + market + (entry || '')} {...scope('leads')} entry={entry} />}
+      {page === 'profit' &&
+        (trialRow ? (
+          <Profit
+            {...common}
+            mode="factory"
+            inquiry={trialRow}
+            update={(change) => patchInquiry((row) => ({ trial: change(row.trial || {}) }))}
+            returnToInquiry={(price) => {
+              if (price) patchInquiry((row) => (row.price || row.modified != null ? {} : { price }))
+              leaveTrial(priceView.view)
+            }}
+          />
+        ) : (
+          <Profit key={active + market + mode} {...scope('profit')} />
+        ))}
+      {page === 'leads' && (
+        <Leads key={active + market + (entry || '')} {...leads} entry={entry} openTrial={openTrial} />
+      )}
       {page === 'calendar' && <Calendar key={active + market + mode} {...scope('calendar')} />}
       {page === 'reviews' && <Reviews key={active + market} {...scope('reviews')} />}
       {page === 'connections' && <Connections {...common} />}

@@ -13,7 +13,7 @@ function report(changes = {}) {
 
 async function start() {
   const app = new App(
-    { name: 'merchant-operations-live', version: '3.1.0' },
+    { name: 'merchant-operations-live', version: '3.2.0' },
     { availableDisplayModes: ['fullscreen'] },
     { autoResize: false },
   )

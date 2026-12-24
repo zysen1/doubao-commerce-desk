@@ -97,6 +97,51 @@ def frontend(folder):
     return web
 
 
+def validate_resources(data):
+    require(isinstance(data, dict) and set(data) == {'preinstallResources'}
+            and isinstance(data['preinstallResources'], list), '预装资源清单格式错误')
+    keys = set()
+    for ref in data['preinstallResources']:
+        require(isinstance(ref, dict) and set(ref) == {'type', 'id', 'source'}
+                and (ref['source'], ref['type']) in (
+                    ('official', 'skill'), ('store', 'skill'), ('store', 'plugin'))
+                and isinstance(ref['id'], str) and ref['id'] and ref['id'].strip() == ref['id'],
+                '预装只允许官方技能、商店技能或商店插件，ID 须为非空且首尾无空格的字符串')
+        key = (ref['type'], ref['id'])
+        require(key not in keys, '预装资源重复')
+        keys.add(key)
+    return keys
+
+
+def validate_recommendations(groups, skill_names, resources):
+    entry_ids = set()
+    persistent = set()
+    for group in ('persistent', 'homeOnly', 'conversationOnly'):
+        seen = set()
+        for item in groups.get(group, []):
+            require(item['id'] not in entry_ids, '重复的推荐入口')
+            entry_ids.add(item['id'])
+            action = item['action']
+            if action['type'] == 'open-link':
+                continue
+            require(action['type'] == 'select-resource', '推荐入口动作无效')
+            target = action['target']
+            if 'name' in target:
+                require(set(target) == {'type', 'name'} and target['type'] == 'skill'
+                        and target['name'] in skill_names, '随包推荐须引用本地技能名，不能同时填 ID')
+                key = ('local', target['name'])
+            else:
+                require(set(target) == {'type', 'id'} and (target['type'], target['id']) in resources,
+                        '外部推荐须以类型与 ID 匹配预装清单')
+                key = (target['type'], target['id'])
+            require(key not in persistent and key not in seen, '同页重复推荐资源')
+            seen.add(key)
+        if group == 'persistent':
+            persistent = seen
+    require({name for kind, name in persistent if kind == 'local'} == skill_names,
+            '推荐入口与技能目录不一致')
+
+
 def prepare(with_web=True, folder=ROOT / 'native-build'):
     update_shared()
     icon = (BENCH / ICON).read_bytes()
@@ -143,21 +188,15 @@ def prepare(with_web=True, folder=ROOT / 'native-build'):
     if with_web:
         package[MANIFEST] = (BENCH/MANIFEST).read_bytes()
         cfg = json.loads(package[MANIFEST])
-        recs = cfg['reconfig']['recommendations']['persistent']
-        require(len(recs)==len(skill_names) and {item['action']['target']['name'] for item in recs}==skill_names,
-                '推荐入口与技能目录不一致')
-        require(len({item['id'] for item in recs})==len(recs), '重复的推荐入口')
         html = cfg['reconfig']['home']['entrypoint']['target']['html']
         require(cfg['schemaVersion']=='1.0' and html['path']=='web/index.html','工作台入口无效')
         options = MANIFEST.parent / 'preinstall-resources.json'
+        resources = set()
         if (BENCH/options).is_file():
-            refs=json.loads((BENCH/options).read_text())['preinstallResources']
-            require(len(refs)==len({(r['type'],r['id']) for r in refs}), '预装资源重复')
-            for r in refs:
-                require(set(r)=={'type','id','source'} and r['type'] in ('skill','plugin')
-                        and r['source'] in ('official','store') and isinstance(r['id'],str)
-                        and r['id'].strip(), '只允许已核实的官方或商店资源')
-            package[options]=encode({'preinstallResources':refs})
+            data = json.loads((BENCH/options).read_text(encoding='utf8'))
+            resources = validate_resources(data)
+            package[options] = encode(data)
+        validate_recommendations(cfg['reconfig']['recommendations'], skill_names, resources)
         web = frontend(folder)
         web[WEB/'THIRD_PARTY_NOTICES.txt']=(ROOT/'THIRD_PARTY_NOTICES.txt').read_bytes()
         # The desktop ZIP uploader enforces a separate cap on the entire

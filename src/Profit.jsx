@@ -1,3 +1,4 @@
+import LocalName from './LocalName'
 import React, { useEffect, useRef, useState } from 'react'
 import {
   ArrowRight,
@@ -16,6 +17,7 @@ import {
   WandSparkles,
 } from 'lucide-react'
 import {
+  amountString,
   channels,
   estimate,
   marketMoney,
@@ -27,6 +29,7 @@ import {
 } from './economics.js'
 import './profit.css'
 import { fetchRate } from './rates.js'
+import { leadTrial } from './lead-pricing.js'
 
 const fieldNames = {
   price: '折后单价',
@@ -321,7 +324,7 @@ function Results({ result, example, onCompare, onQuote }) {
   )
 }
 
-function QuotePane({ product, result, sheet, edit, save, ask, copy, addDraft, go }) {
+function QuotePane({ product, result, sheet, edit, save, ask, copy, addDraft, go, returnToInquiry, trial }) {
   const [language, setLanguage] = useState(initialLanguage(result.market))
   const [target, setTarget] = useState(false)
   const showTarget = target && result.targetPrice > 0
@@ -334,7 +337,12 @@ function QuotePane({ product, result, sheet, edit, save, ask, copy, addDraft, go
     useTarget: showTarget,
   })
   const title =
-    (sheet.example ? '示例 · ' : '') + (text(product.name) || '商品') + ' · ' + result.currency + ' 报价'
+    (sheet.example ? '示例 · ' : '') +
+    (trial?.company ? text(trial.company, 40) + ' · ' : '') +
+    (text(product.name) || '商品') +
+    ' · ' +
+    result.currency +
+    ' 报价'
   const prompt =
     '将下面的报价草稿润色为适合客户阅读的' +
     languages[language] +
@@ -384,6 +392,14 @@ function QuotePane({ product, result, sheet, edit, save, ask, copy, addDraft, go
         <p className="ec-note">条款按原文保留，可交给豆包翻译。发送前核对规格、税费、交付地及有效期。</p>
       </div>
       <div>
+        {trial && (trial.warnings.length > 0 || trial.differences.length > 0 || showTarget) && (
+          <div className="ec-banner">
+            此报价按{showTarget ? '目标价' : '试算值'}生成。请对照原询盘核实价格、数量和条款。{trial.summary}
+          </div>
+        )}
+        {trial && ['en', 'de'].includes(language) && /\p{Script=Han}/u.test(quote) && (
+          <div className="ec-banner">报价仍含中文。请核实商品名和条款，可用下方「豆包润色」翻译。</div>
+        )}
         <pre className="ec-paper">{quote}</pre>
         <div className="ec-actions">
           <button className="btn primary" onClick={() => copy(quote)}>
@@ -405,8 +421,8 @@ function QuotePane({ product, result, sheet, edit, save, ask, copy, addDraft, go
             豆包润色
           </button>
           {result.batch && (
-            <button className="ec-link" onClick={() => go('leads')}>
-              去跟进客户
+            <button className="ec-link" onClick={() => (returnToInquiry ? returnToInquiry() : go('leads'))}>
+              {returnToInquiry ? '返回这条询盘' : '去跟进客户'}
               <ArrowRight />
             </button>
           )}
@@ -417,17 +433,18 @@ function QuotePane({ product, result, sheet, edit, save, ask, copy, addDraft, go
 }
 
 function Worksheet(props) {
-  const { product, market, state = {}, update, mode = 'shop', toast, open } = props
+  const { product, market, state = {}, update, mode = 'shop', toast, open, inquiry, returnToInquiry } = props
+  const trial = inquiry && leadTrial(inquiry, market)
   const start = mode === 'factory' ? 'factory' : 'shop'
   const current = state.origin === start && ['factory', 'shop'].includes(state.active) ? state.active : start
   const batch = current === 'factory'
   const raw = state[current]
   const initial = raw?.example == null ? { example: product.id === 'vela' } : raw
-  const sheet = sheetFor(initial, current, market)
+  const sheet = trial?.sheet || sheetFor(initial, current, market)
   const manual = raw?.manual?.example === false ? sheetFor(raw.manual, current, market) : null
   const { input, example, channel } = sheet
   const result = estimate(input, market, current)
-  const saved = slotList(raw)
+  const saved = slotList(trial || raw)
   const scenariosNow = result.status === 'ok' ? scenarios(input, market, current) : []
   const config = channels[channel],
     cash = (n) => marketMoney(market, n)
@@ -438,6 +455,7 @@ function Worksheet(props) {
   function edit(changes) {
     update((prev) => {
       const next = { ...sheet, saved, ...changes }
+      if (trial) return { source: trial.source, factory: next }
       if (next.example && (manual || !sheet.example)) next.manual = sheet.example ? manual : sheet
       return { ...prev, [current]: next }
     })
@@ -508,19 +526,37 @@ function Worksheet(props) {
   const extraCount = extra.filter((k) => Number(input[k].replace(',', '.')) > 0).length
   const badExtra = extra.some((k) => result.errors[k])
   const sellerPrice = product.id !== 'vela' && !batch && text(product.price, 22)
+  const fillPrice =
+    trial &&
+    !inquiry.price &&
+    inquiry.modified == null &&
+    result.status === 'ok' &&
+    trial.source.input.units &&
+    !trial.warnings.length &&
+    !trial.differences.length
+      ? amountString(market, result.price)
+      : ''
   return (
     <div className="ec-profit">
+      {batch && !example && <LocalName {...props} />}
       <div className="ec-nav">
-        <div className="ec-switch" role="group" aria-label="计价方式">
-          <button aria-pressed={!batch} onClick={() => swap('shop')}>
-            <ShoppingBag />
-            零售单笔
-          </button>
-          <button aria-pressed={batch} onClick={() => swap('factory')}>
-            <Factory />
-            工厂批量
-          </button>
-        </div>
+        {trial ? (
+          <div>
+            <strong>{trial.company || '新询盘'} · 批量核价</strong>
+            {trial.summary && <div className="ec-note">{trial.summary}</div>}
+          </div>
+        ) : (
+          <div className="ec-switch" role="group" aria-label="计价方式">
+            <button aria-pressed={!batch} onClick={() => swap('shop')}>
+              <ShoppingBag />
+              零售单笔
+            </button>
+            <button aria-pressed={batch} onClick={() => swap('factory')}>
+              <Factory />
+              工厂批量
+            </button>
+          </div>
+        )}
         <div className="ec-inline">
           {undo && (
             <button
@@ -534,12 +570,45 @@ function Worksheet(props) {
               撤销带入
             </button>
           )}
-          <button className="ec-link" onClick={() => reset(!example)}>
-            {example ? (manual ? '返回我的数据' : '换成我的数据') : '查看示例'}
-          </button>
+          {trial ? (
+            <button className="ec-link" onClick={() => returnToInquiry()}>
+              返回询盘
+            </button>
+          ) : (
+            <button className="ec-link" onClick={() => reset(!example)}>
+              {example ? (manual ? '返回我的数据' : '换成我的数据') : '查看示例'}
+            </button>
+          )}
         </div>
       </div>
-      {example ? (
+      {trial ? (
+        <>
+          {(trial.warnings.length > 0 || trial.differences.length > 0) && (
+            <div className="ec-banner" role="status">
+              <Info />
+              <div>
+                {trial.warnings.join(' ')}
+                {trial.differences.length > 0 && (
+                  <div>
+                    试算的{trial.differences.join('、')}与询盘不同，已保留手填值。{' '}
+                    <button className="ec-link" onClick={() => apply(trial.restore)}>
+                      按询盘重填差异项
+                    </button>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+          <div className="ec-row ec-help">
+            <span>试算随这条询盘保存。返回时保留原报价和回复草稿。</span>
+            {fillPrice && (
+              <button className="ec-link" onClick={() => returnToInquiry(fillPrice)}>
+                填入单价 {result.currency} {fillPrice} 并返回
+              </button>
+            )}
+          </div>
+        </>
+      ) : example ? (
         <div className="ec-banner">
           <Info />
           <span>
@@ -708,7 +777,7 @@ function Worksheet(props) {
             对客报价单 <small>不含内部成本和利润</small>
             <ChevronDown />
           </summary>
-          <QuotePane {...props} result={result} sheet={sheet} edit={edit} />
+          <QuotePane {...props} trial={trial} result={result} sheet={sheet} edit={edit} />
         </details>
       )}
       <p className="ec-help">

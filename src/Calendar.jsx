@@ -1,3 +1,4 @@
+import LocalName from './LocalName'
 import React, { useState } from 'react'
 import {
   ArrowUpRight,
@@ -567,8 +568,7 @@ function opening(p, m) {
 
 function details(p, m) {
   const sample = ['id', 'name', 'sku', 'brand', 'facts', 'enName'].every((k) => p[k] === demo[k])
-  const readable = (text) =>
-    !/[\p{Script=Han}ぁ-ヿ]/u.test(text) || (m === 'JP' && /[ぁ-ヿ]/u.test(text))
+  const readable = (text) => !/[\p{Script=Han}ぁ-ヿ]/u.test(text) || (m === 'JP' && /[ぁ-ヿ]/u.test(text))
   const name = [p.enName, p.name]
     .map(str)
     .find((x) => x && readable(x) && !/^新商品 \d+$/.test(x) && !/https?:|@|[<>]/i.test(x))
@@ -659,9 +659,7 @@ function template(p, market, kind, day, channel) {
     }
     if (kind === 'shop' && day === 6 && channel === 'facebook' && url) {
       cta =
-        lang(market, 'Check the details here', 'Hier findest du die Details', '詳しくはこちら') +
-        ' ' +
-        url
+        lang(market, 'Check the details here', 'Hier findest du die Details', '詳しくはこちら') + ' ' + url
     }
   }
   const actions = profile.video
@@ -808,6 +806,7 @@ const formatDate = (s) => Number(s.slice(5, 7)) + '/' + Number(s.slice(-2))
 const validKind = (k) => (k === 'factory' ? 'factory' : 'shop')
 
 export default function Calendar({
+  updateProduct,
   product,
   market,
   state = {},
@@ -882,6 +881,7 @@ export default function Calendar({
             : ''
   return (
     <section className="cw" aria-label="七天发帖日历">
+      <LocalName {...{ product, market, updateProduct, toast }} />
       <div className="cw-toolbar">
         <div className="cw-switch" role="group" aria-label="发帖客群">
           {Object.entries(kinds).map(([key, label]) => (
@@ -988,10 +988,7 @@ export default function Calendar({
               <small>改动已保留在本次项目的这一天和这个平台。</small>
             </div>
           ) : (
-            <div
-              className="cw-text"
-              lang={market === 'DE' ? 'de' : market === 'JP' ? 'ja' : 'en-' + market}
-            >
+            <div className="cw-text" lang={market === 'DE' ? 'de' : market === 'JP' ? 'ja' : 'en-' + market}>
               <div className="cw-title">
                 <h3>{row.title}</h3>
                 {profile.separate && row.title && (
@@ -1020,11 +1017,7 @@ export default function Calendar({
             ))}
           {caution && <small className="cw-caution">{caution}</small>}
           <div className="cw-actions">
-            <button
-              className="btn primary"
-              disabled={!row.caption.trim()}
-              onClick={() => copy(row.caption)}
-            >
+            <button className="btn primary" disabled={!row.caption.trim()} onClick={() => copy(row.caption)}>
               <Copy />
               {profile.separate ? '复制正文' : '复制配文'}
             </button>

@@ -184,6 +184,7 @@ test(
   'Live public signals for four markets and product searches',
   { skip: process.env.RADAR_LIVE !== '1' },
   async () => {
+    let retryAvailable = true
     for (const [market, query] of [
       ['US'],
       ['GB'],
@@ -193,20 +194,35 @@ test(
       ['DE', '转场'],
       ['JP', '飞车'],
     ]) {
-      const report = await fetchLive(market, query)
-      console.log(
-        market,
-        query || '概览',
-        report.sources.map((s) => [s.name, s.error || s.count]),
-      )
-      assert.ok(report.items.length)
-      assert.ok(
-        report.items.every((i) => i.url.startsWith('https://') && Date.parse(i.published_at) <= Date.now()),
-      )
-      if (!query) {
-        assert.ok(report.items.every((i) => i.freshness === 'recent'))
-        assert.ok(report.items.some((i) => i.market === market))
+      const label = market + ' ' + (query || '概览')
+      async function readAndCheck() {
+        const report = await fetchLive(market, query)
+        const sources = report.sources.map((s) => [s.name, s.market, s.error || s.count])
+        console.log(label, sources)
+        const detail = label + ' ' + JSON.stringify(sources)
+        assert.ok(
+          report.items.every((i) => i.url.startsWith('https://') && Date.parse(i.published_at) <= Date.now()),
+          'Invalid URL or publication time: ' + detail,
+        )
+        if (!query)
+          assert.ok(report.items.every((i) => i.freshness === 'recent'), 'Stale overview: ' + detail)
+        return { report, detail }
       }
+      let { report, detail } = await readAndCheck()
+      // One live retry across all markets, only for a timed-out required regional source.
+      if (
+        retryAvailable &&
+        !query &&
+        !report.items.some((i) => i.market === market) &&
+        report.sources.some((s) => s.market === market && s.error === '请求超时')
+      ) {
+        retryAvailable = false
+        console.warn(label, '区域来源超时，重新请求一次')
+        ;({ report, detail } = await readAndCheck())
+      }
+      assert.ok(report.items.length, 'No live results: ' + detail)
+      if (!query)
+        assert.ok(report.items.some((i) => i.market === market), 'No matching regional result: ' + detail)
     }
   },
 )

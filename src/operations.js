@@ -246,6 +246,15 @@ export function compareRows(rows) {
 
 const cases = [
   [
+    /折叠纸盒|folding cartons?|Faltschachtel|紙製折り箱/i,
+    '代包装商、有包装采购入口的品牌商',
+    '纸盒内尺寸、纸板、装盒方式和每款数量',
+    '用未印刷白样做一次试装，近拍插舌和盒盖是否贴合',
+    'folding cartons',
+    'Faltschachteln',
+    '紙製折り箱',
+  ],
+  [
     /礼品盒|包装|纸盒|纸箱|彩盒|纸袋|gift box|packaging|carton/i,
     '礼品品牌、包装经销商',
     '内尺寸、材质、印刷和单批数量',

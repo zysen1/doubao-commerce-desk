@@ -1,4 +1,5 @@
 import { MarketLine } from './Live.jsx'
+import LocalName from './LocalName'
 import React, { useState, useRef } from 'react'
 import {
   Factory,
@@ -441,6 +442,8 @@ export function Desk({
   )
 }
 export function Route({
+  updateProduct,
+  toast,
   product: p,
   market,
   mode,
@@ -489,11 +492,12 @@ export function Route({
             </button>
           </div>
         </div>
+        <LocalName product={p} {...{ market, updateProduct, toast }} />
         <div className="od-panel">
           <h3>{factory ? '先确认采购需求' : '先验证能不能赚钱'}</h3>
           <p>
             {factory
-              ? '先找产品线里已经有同类商品的进口商或经销商，了解规格、采购数量和目的地。'
+              ? '先找' + buyer + '。核实是否对外采购，再确认' + checks + '。'
               : '用同规格、同数量的对手做比较，算上运费和退货，再考虑投广告。'}
           </p>
           {!sample && (!p.enName || !p.facts) && (
