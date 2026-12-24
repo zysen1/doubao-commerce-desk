@@ -12,7 +12,7 @@ import { build } from 'esbuild'
 const root = dirname(dirname(fileURLToPath(import.meta.url)))
 const zipArg = process.argv.indexOf('--zip')
 const zipPath =
-  zipArg < 0 ? join(root, 'dist/doubao-commerce-desk-notion-3.5.0.zip') : resolve(process.argv[zipArg + 1])
+  zipArg < 0 ? join(root, 'dist/doubao-commerce-desk-notion-3.5.1.zip') : resolve(process.argv[zipArg + 1])
 const host = 'https://host.test'
 const app = 'https://merchant.test'
 const limit = 90000
@@ -34,9 +34,9 @@ import json, sys, zipfile
 with zipfile.ZipFile(sys.argv[1]) as z:
     prefix = 'com.doubao/workbench/web/'
     plugin = json.loads(z.read('plugin.json'))
-    assert plugin['version'] == '3.5.0'
-    assert 'notion' in plugin['extensions']['com.doubao']['mcpServers']
-    assert 'notion' in json.loads(z.read('mcp.json'))['mcpServers']
+    assert plugin['version'] == '3.5.1'
+    assert 'desknotion351' in plugin['extensions']['com.doubao']['mcpServers']
+    assert 'desknotion351' in json.loads(z.read('mcp.json'))['mcpServers']
     assert sum(i.file_size for i in z.infolist() if i.filename.startswith(prefix)) <= 5242880
     print(json.dumps({'/' + n[len(prefix):]: b64encode(z.read(n)).decode() for n in z.namelist() if n.startswith(prefix)}))
 `
@@ -112,7 +112,7 @@ function unpack(text) {
 function call(session, method, params) {
   if (method === 'doubao/setPageVisibilitySubscription') return { version: 1, events: params.events }
   assert.equal(method, 'doubao/callServerTool')
-  assert.equal(params.server, 'notion')
+  assert.equal(params.server, 'desknotion351')
   const { name, arguments: args } = params
   const account = session.account
   const page = store.get(account.id)

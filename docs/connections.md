@@ -13,15 +13,15 @@
 | 查库存和订单 | 会话实际可调用的授权店铺工具 | 用「订单与发货」导入公司报表，保留订单号、件数和承诺发货日 |
 | 根据实拍制作商品图、分镜 | 当前豆包可用的图像编辑、视频理解、视频生成或剪辑能力 | 商品图排版、三维模板、脚本和导出可在工作台完成 |
 
-只在服务商或宿主的授权界面配置凭据。不要把访问令牌、验证码或恢复码粘贴到工作台或会话。商店插件的可见性、授权方式和计费由各服务决定。[3.5 飞书版 ZIP](https://github.com/zysen1/doubao-commerce-desk/raw/refs/heads/main/dist/doubao-commerce-desk-3.5.0.zip) 随附八项业务技能和「飞书项目存档」连接配置。每个账号都需要单独授权。选择数据任务不会自动接管店铺、发信息或投广告。
+只在服务商或宿主的授权界面配置凭据。不要把访问令牌、验证码或恢复码粘贴到工作台或会话。商店插件的可见性、授权方式和计费由各服务决定。[3.5 飞书版 ZIP](https://github.com/zysen1/doubao-commerce-desk/raw/refs/heads/main/dist/doubao-commerce-desk-3.5.1.zip) 随附八项业务技能和「跨境项目 · 飞书 3.5」连接配置。每个账号都需要单独授权。选择数据任务不会自动接管店铺、发信息或投广告。
 
 ## 自动保存在哪里
 
 ### 豆包工作
 
-「跨境电商运营工作台 · 3.5」通过[飞书官方 MCP 服务](https://open.feishu.cn/document/mcp_open_tools/end-user-use-remote-mcp-server)访问云文档。[豆包工作台开发说明](https://open.doubao.com/document/plugin-docs-center/build/custom-workplace/develop-custom-workplace.md)指出，页面关闭后，沙箱里的浏览器存储不会保留进度。
+「跨境电商运营工作台 · 3.5.1」通过[飞书官方 MCP 服务](https://open.feishu.cn/document/mcp_open_tools/end-user-use-remote-mcp-server)访问云文档。[豆包工作台开发说明](https://open.doubao.com/document/plugin-docs-center/build/custom-workplace/develop-custom-workplace.md)指出，页面关闭后，沙箱里的浏览器存储不会保留进度。
 
-1. 在豆包完成「飞书项目存档」授权。工作台使用查询本人身份、搜索文档、读取文档、创建文档和更新文档五项工具。实际权限以飞书授权页为准。无需授权消息或群聊。
+1. 在豆包完成「跨境项目 · 飞书 3.5」授权。工作台使用查询本人身份、搜索文档、读取文档、创建文档和更新文档五项工具。实际权限以飞书授权页为准。无需授权消息或群聊。
 2. 初次连接时，工作台会检查是否已有当前账号的存档。没有存档时，第一次编辑会自动创建一份飞书云文档。内容可能包含商品图片、客户资料、跟进记录、成本、订单和草稿。存档经过压缩，**没有加密**。请限制文档访问范围，不要分享、改名或手动编辑。
 3. 改动后等右上角显示「已自动保存」再关闭。工作台会回读文档，检查版本和内容。下次在同一账号下联网打开，找到有效存档时会恢复项目和页面。若读取期间已有新改动，请先备份，再决定「恢复上次项目」或「改存当前项目」。
 

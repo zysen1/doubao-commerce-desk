@@ -74,8 +74,8 @@ from base64 import b64encode
 import json, sys, zipfile
 with zipfile.ZipFile(sys.argv[1]) as z:
     prefix = 'com.doubao/workbench/web/'
-    assert 'feishu' in json.loads(z.read('plugin.json'))['extensions']['com.doubao']['mcpServers']
-    assert 'feishu' in json.loads(z.read('mcp.json'))['mcpServers']
+    assert 'deskcloud351' in json.loads(z.read('plugin.json'))['extensions']['com.doubao']['mcpServers']
+    assert 'deskcloud351' in json.loads(z.read('mcp.json'))['mcpServers']
     assert sum(i.file_size for i in z.infolist() if i.filename.startswith(prefix)) <= 5242880
     print(json.dumps({'/' + n[len(prefix):]: b64encode(z.read(n)).decode() for n in z.namelist() if n.startswith(prefix)}))
 `
@@ -102,7 +102,7 @@ function handle(session, method, params) {
   if (method === 'doubao/setPageVisibilitySubscription') return { version: 1, events: params.events }
   // Regular tools/call is deliberately unsupported. Exercise the real extension.
   assert.equal(method, 'doubao/callServerTool')
-  assert.equal(params.server, 'feishu')
+  assert.equal(params.server, legacy ? 'feishu' : 'deskcloud351')
   const { name, arguments: args } = params
   const { user } = session.account
   const doc = docs.get(user)

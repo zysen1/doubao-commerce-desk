@@ -1,4 +1,4 @@
-// Run with --source during development or against the 3.5.0 ZIP by default.
+// Run with --source during development or against the 3.5.1 ZIP by default.
 // Every opening uses a new opaque iframe, host and browser profile. All server
 // calls end in this process, including when the ZIP names a production service.
 import assert from 'node:assert/strict'
@@ -14,7 +14,7 @@ const root = dirname(dirname(fileURLToPath(import.meta.url)))
 const sourceMode = process.argv.includes('--source')
 const zipArg = process.argv.indexOf('--zip')
 const zipPath =
-  zipArg < 0 ? join(root, 'dist/doubao-commerce-desk-3.5.0.zip') : resolve(process.argv[zipArg + 1])
+  zipArg < 0 ? join(root, 'dist/doubao-commerce-desk-3.5.1.zip') : resolve(process.argv[zipArg + 1])
 const host = 'https://host.test'
 const app = 'https://merchant.test'
 const limit = 30000
@@ -55,15 +55,15 @@ from base64 import b64encode
 import io, json, runpy, sys, zipfile
 path = sys.argv[1]
 with zipfile.ZipFile(path) as z:
-    if 'feishu' in json.loads(z.read('mcp.json'))['mcpServers']:
+    if 'deskcloud351' in json.loads(z.read('mcp.json'))['mcpServers']:
         package = runpy.run_path(sys.argv[2])['package']
         path = io.BytesIO(package(path, 'https://merchant.testdomain.org/mcp/app', 'merchant.testdomain.org', variant='merchant'))
 with zipfile.ZipFile(path) as z:
     prefix = 'com.doubao/workbench/web/'
     plugin = json.loads(z.read('plugin.json'))
-    assert plugin['version'] == '3.5.0'
-    assert 'archive' in plugin['extensions']['com.doubao']['mcpServers']
-    assert 'archive' in json.loads(z.read('mcp.json'))['mcpServers']
+    assert plugin['version'] == '3.5.1'
+    assert 'deskteam351' in plugin['extensions']['com.doubao']['mcpServers']
+    assert 'deskteam351' in json.loads(z.read('mcp.json'))['mcpServers']
     assert sum(i.file_size for i in z.infolist() if i.filename.startswith(prefix)) <= 5242880
     print(json.dumps({'/' + n[len(prefix):]: b64encode(z.read(n)).decode() for n in z.namelist() if n.startswith(prefix)}))
 `
@@ -140,7 +140,7 @@ function unpack(payload) {
 function call(session, method, params) {
   if (method === 'doubao/setPageVisibilitySubscription') return { version: 1, events: params.events }
   assert.equal(method, 'doubao/callServerTool')
-  assert.equal(params.server, 'archive')
+  assert.equal(params.server, 'deskteam351')
   const { name, arguments: args } = params
   const scope = session.account.scope
   const record = store.get(scope) || { rev: 0, scope }

@@ -9,7 +9,15 @@ const personal = service === 'archive'
 const shared = service === 'merchant'
 const notion = service === 'notion'
 const direct = notion || service === 'cloud'
-const server = personal || shared ? 'archive' : notion ? 'notion' : 'feishu'
+const server = shared
+  ? 'deskteam351'
+  : personal
+    ? 'archive'
+    : notion
+      ? 'desknotion351'
+      : direct
+        ? 'deskcloud351'
+        : 'feishu'
 const archiveTools =
   personal || shared
     ? new Set(['project_read', 'project_save'])
@@ -35,15 +43,15 @@ async function start() {
   const app = new App(
     {
       name: notion
-        ? 'merchant-notion-v350'
+        ? 'merchant-notion-v351'
         : direct
-          ? 'merchant-cloud-v350'
+          ? 'merchant-cloud-v351'
           : shared
-            ? 'merchant-operations-v350'
+            ? 'merchant-operations-v351'
             : personal
               ? 'merchant-archive-v340'
               : 'merchant-operations-v340',
-      version: shared || direct ? '3.5.0' : '3.4.0',
+      version: shared || direct ? '3.5.1' : '3.4.0',
     },
     { availableDisplayModes: ['fullscreen'] },
     { autoResize: false },

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""为 3.5.0 生成商家服务或 Notion 版本，保留 3.4.0 的个人存档打包方式。"""
+"""为 3.5.1 生成商家服务或 Notion 版本，保留 3.4.0 的个人存档打包方式。"""
 import argparse
 import io
 import json
@@ -11,7 +11,7 @@ from zipfile import BadZipFile, ZipFile, ZipInfo, ZIP_DEFLATED
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / 'dist' / 'doubao-commerce-desk-3.4.0.zip'
-CLOUD = ROOT / 'dist' / 'doubao-commerce-desk-3.5.0.zip'
+CLOUD = ROOT / 'dist' / 'doubao-commerce-desk-3.5.1.zip'
 OUTPUT = ROOT / '交付' / '跨境电商运营工作台-个人存档.zip'
 WORKBENCH = 'com.doubao/workbench/'
 INDEX = WORKBENCH + 'web/index.html'
@@ -72,10 +72,10 @@ def package(source, url=None, trusted_host=None, variant='personal'):
     plugin = json.loads(data['plugin.json'])
     ext = plugin['extensions']['com.doubao']
     personal = variant == 'personal'
-    version, name = ('3.4.0', 'merchant-operations-v340') if personal else ('3.5.0', 'merchant-cloud-v350')
+    version, name = ('3.4.0', 'merchant-operations-v340') if personal else ('3.5.1', 'merchant-cloud-v351')
     require(plugin['version'] == version and plugin['name'] == name
-            and set(ext['mcpServers']) == {'feishu'}
-            and set(json.loads(data['mcp.json'])['mcpServers']) == {'feishu'},
+            and set(ext['mcpServers']) == {'feishu' if personal else 'deskcloud351'}
+            and set(json.loads(data['mcp.json'])['mcpServers']) == {'feishu' if personal else 'deskcloud351'},
             '请使用未经修改的 ' + version + ' 标准分发包。')
     cloud = b'<meta name="project-service" content="cloud">'
     html = data[INDEX]
@@ -85,7 +85,7 @@ def package(source, url=None, trusted_host=None, variant='personal'):
     app = data[WORKBENCH + 'web/app.js']
     require(all(k in app for k in (b'project-service', b'project_read', b'project_save')),
             '该工作台版本尚未支持存档。')
-    key = 'archive'
+    key = 'archive' if personal else 'deskteam351'
     if personal:
         plugin['name'] = 'merchant-archive-v340'
         suffix, label = '个人存档', '个人项目存档'
@@ -93,14 +93,14 @@ def package(source, url=None, trusted_host=None, variant='personal'):
         data[INDEX] = html.replace(b'<head>', b'<head>' + META, 1)
     else:
         if variant == 'merchant':
-            plugin['name'] = 'merchant-operations-v350'
-            suffix, label = '商家版', '商家云存档'
+            plugin['name'] = 'merchant-operations-v351'
+            suffix, label = '商家版', '跨境项目 · 商家 3.5'
             detail = '授权后自动保存商品、客户、草稿和进度。存档服务由工作台提供方管理，按登录账号隔离。'
         else:
             require(b'notion-get-self' in app and b'notion-list-pages' in app, '缺少 Notion 存档支持。')
-            key = 'notion'
-            plugin['name'] = 'merchant-notion-v350'
-            suffix, label = 'Notion', 'Notion 项目存档'
+            key = 'desknotion351'
+            plugin['name'] = 'merchant-notion-v351'
+            suffix, label = 'Notion', '跨境项目 · Notion 3.5'
             detail = '授权后在本人的 Notion 私人页面自动保存商品、客户、报价与草稿。请勿共享或移动存档。'
         data[INDEX] = html.replace(cloud, cloud.replace(b'cloud', variant.encode()))
         ext['displayDescription']['zh'] = '工厂找客户、核报价，网店做推广、跟订单。' + detail
