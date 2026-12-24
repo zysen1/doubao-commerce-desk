@@ -132,7 +132,37 @@ test('Lost auth, account switch, invalid envelopes, or incomplete search do not 
   f.onCall = () => {
     throw error
   }
-  await assert.rejects(a.read(), (e) => e === error)
+  await assert.rejects(a.read(), { code: 'NETWORK' })
+  f.onCall = () => {
+    throw new Error('OAuth required')
+  }
+  await assert.rejects(a.read(), { code: 'AUTH' })
+  assert.equal(f.mutations().length, 0)
+})
+
+test('A retry must keep the original owner scope before discovering or opening documents', async () => {
+  const f = feishu()
+  const a = await f.open()
+  assert.equal(a.scope, ownerHash)
+  await a.write(project, 0)
+  a.close()
+  f.me = 'ou_another'
+  const before = f.calls.length
+  await assert.rejects(openFeishuStore(f.invoke, { scope: a.scope }), { code: 'IDENTITY' })
+  assert.deepEqual(f.calls.slice(before), [{ name: 'get-user', args: {} }])
+  f.me = person
+  const b = await openFeishuStore(f.invoke, { scope: a.scope })
+  assert.deepEqual((await b.read()).value, project)
+  assert.equal(f.mutations().length, 1)
+})
+
+test('A changed account during the initial empty search cannot enable first-edit autosave', async () => {
+  const f = feishu()
+  const a = await f.open()
+  f.onCall = (name) => {
+    if (name === 'search-doc') f.me = 'ou_another'
+  }
+  await assert.rejects(a.read(), { code: 'IDENTITY' })
   assert.equal(f.mutations().length, 0)
 })
 

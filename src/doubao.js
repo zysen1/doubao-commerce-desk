@@ -1,15 +1,27 @@
 // The workbench runs inside the Doubao host's opaque-origin iframe. Only the
-// foreground user action should trigger send/open/save. No credentials here.
+// user can send/open files. Authorized stores sync edits via the host.
 import { App } from '@modelcontextprotocol/ext-apps'
 
 import { DoubaoExtensions } from '@doubao-dev/doubao-mcp-extensions'
-const personal =
-  typeof document !== 'undefined' &&
-  document.querySelector('meta[name="project-service"]')?.content === 'archive'
-const server = personal ? 'archive' : 'feishu'
-const archiveTools = personal
-  ? new Set(['project_read', 'project_save'])
-  : new Set(['get-user', 'search-doc', 'create-doc', 'fetch-doc', 'update-doc'])
+const service =
+  typeof document === 'undefined' ? null : document.querySelector('meta[name="project-service"]')?.content
+const personal = service === 'archive'
+const shared = service === 'merchant'
+const notion = service === 'notion'
+const direct = notion || service === 'cloud'
+const server = personal || shared ? 'archive' : notion ? 'notion' : 'feishu'
+const archiveTools =
+  personal || shared
+    ? new Set(['project_read', 'project_save'])
+    : notion
+      ? new Set([
+          'notion-get-self',
+          'notion-list-pages',
+          'notion-fetch',
+          'notion-create-pages',
+          'notion-update-page',
+        ])
+      : new Set(['get-user', 'search-doc', 'create-doc', 'fetch-doc', 'update-doc'])
 let connecting
 const listeners = new Set()
 let context = {}
@@ -21,7 +33,18 @@ function report(changes = {}) {
 
 async function start() {
   const app = new App(
-    { name: personal ? 'merchant-archive-v340' : 'merchant-operations-v340', version: '3.4.0' },
+    {
+      name: notion
+        ? 'merchant-notion-v350'
+        : direct
+          ? 'merchant-cloud-v350'
+          : shared
+            ? 'merchant-operations-v350'
+            : personal
+              ? 'merchant-archive-v340'
+              : 'merchant-operations-v340',
+      version: shared || direct ? '3.5.0' : '3.4.0',
+    },
     { availableDisplayModes: ['fullscreen'] },
     { autoResize: false },
   )
@@ -36,6 +59,9 @@ async function start() {
   return {
     capabilities: caps,
     personal,
+    shared,
+    direct,
+    notion,
     projectCall: ext.workbench?.callServerTool
       ? async (name, args) => {
           if (!archiveTools.has(name)) throw new Error('不支持的存档操作')

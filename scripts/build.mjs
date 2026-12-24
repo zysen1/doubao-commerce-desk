@@ -93,7 +93,7 @@ const end = '</body></html>'
 await writeFile(
   dest + 'index.html',
   header +
-    '<link rel="stylesheet" href="./style.css">' +
+    '<meta name="project-service" content="cloud"><link rel="stylesheet" href="./style.css">' +
     body +
     images +
     [...scripts, 'app.js'].map((n) => '<script defer src="./' + n + '"></script>').join('') +

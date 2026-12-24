@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""从官方 3.4.0 分发包制作连接指定存档服务的本机专用副本。"""
+"""为 3.5.0 生成商家服务或 Notion 版本，保留 3.4.0 的个人存档打包方式。"""
 import argparse
 import io
 import json
@@ -11,6 +11,7 @@ from zipfile import BadZipFile, ZipFile, ZipInfo, ZIP_DEFLATED
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / 'dist' / 'doubao-commerce-desk-3.4.0.zip'
+CLOUD = ROOT / 'dist' / 'doubao-commerce-desk-3.5.0.zip'
 OUTPUT = ROOT / '交付' / '跨境电商运营工作台-个人存档.zip'
 WORKBENCH = 'com.doubao/workbench/'
 INDEX = WORKBENCH + 'web/index.html'
@@ -49,8 +50,14 @@ def encode(value):
     return (json.dumps(value, ensure_ascii=False, indent=2) + '\n').encode()
 
 
-def package(source, url, trusted_host=None):
-    endpoint = check_url(url, trusted_host)
+def package(source, url=None, trusted_host=None, variant='personal'):
+    require(variant in ('personal', 'merchant', 'notion'), '未知的存档类型。')
+    if variant == 'notion':
+        require(not url and not trusted_host, 'Notion 版本仅连接官方服务，无需指定地址。')
+        endpoint = 'https://mcp.notion.com/mcp'
+    else:
+        require(bool(url), '需要已发布的 MCP 地址。')
+        endpoint = check_url(url, trusted_host)
     with ZipFile(source) as z:
         files = z.infolist()
         require(len(files) <= 1024 and len(set(z.namelist())) == len(files), 'ZIP 项目过多或重复。')
@@ -64,24 +71,44 @@ def package(source, url, trusted_host=None):
 
     plugin = json.loads(data['plugin.json'])
     ext = plugin['extensions']['com.doubao']
-    require(plugin['version'] == '3.4.0' and plugin['name'] == 'merchant-operations-v340'
+    personal = variant == 'personal'
+    version, name = ('3.4.0', 'merchant-operations-v340') if personal else ('3.5.0', 'merchant-cloud-v350')
+    require(plugin['version'] == version and plugin['name'] == name
             and set(ext['mcpServers']) == {'feishu'}
             and set(json.loads(data['mcp.json'])['mcpServers']) == {'feishu'},
-            '请使用未经修改的 3.4.0 标准分发包。')
-    require(data[INDEX].count(b'<head>') == 1 and b'project-service' not in data[INDEX]
-            and b'initial-project' not in data[INDEX], '工作台入口已变更。')
+            '请使用未经修改的 ' + version + ' 标准分发包。')
+    cloud = b'<meta name="project-service" content="cloud">'
+    html = data[INDEX]
+    require(html.count(b'<head>') == 1 and b'initial-project' not in html
+            and html.count(b'project-service') == html.count(cloud) == int(not personal),
+            '工作台入口已变更。')
     app = data[WORKBENCH + 'web/app.js']
     require(all(k in app for k in (b'project-service', b'project_read', b'project_save')),
-            '该工作台版本尚未支持个人存档。')
-    plugin['name'] = 'merchant-archive-v340'
-    ext['displayName'] = {'zh': '跨境电商运营工作台 · 个人存档', 'en': 'Global Commerce Desk Personal Archive'}
-    ext['mcpServers'] = {'archive': {
-        'displayName': {'zh': '个人项目存档'},
-        'displayDescription': {'zh': '按当前登录账号读取与保存工作台项目进度。'},
-    }}
+            '该工作台版本尚未支持存档。')
+    key = 'archive'
+    if personal:
+        plugin['name'] = 'merchant-archive-v340'
+        suffix, label = '个人存档', '个人项目存档'
+        detail = '按当前登录账号读取与保存工作台项目进度。'
+        data[INDEX] = html.replace(b'<head>', b'<head>' + META, 1)
+    else:
+        if variant == 'merchant':
+            plugin['name'] = 'merchant-operations-v350'
+            suffix, label = '商家版', '商家云存档'
+            detail = '授权后自动保存商品、客户、草稿和进度。存档服务由工作台提供方管理，按登录账号隔离。'
+        else:
+            require(b'notion-get-self' in app and b'notion-list-pages' in app, '缺少 Notion 存档支持。')
+            key = 'notion'
+            plugin['name'] = 'merchant-notion-v350'
+            suffix, label = 'Notion', 'Notion 项目存档'
+            detail = '授权后在本人的 Notion 私人页面自动保存商品、客户、报价与草稿。请勿共享或移动存档。'
+        data[INDEX] = html.replace(cloud, cloud.replace(b'cloud', variant.encode()))
+        ext['displayDescription']['zh'] = '工厂找客户、核报价，网店做推广、跟订单。' + detail
+    ext['displayName'] = {'zh': '跨境电商运营工作台 · ' + suffix,
+                          'en': 'Global Commerce Desk ' + variant.title()}
+    ext['mcpServers'] = {key: {'displayName': {'zh': label}, 'displayDescription': {'zh': detail}}}
     data['plugin.json'] = encode(plugin)
-    data['mcp.json'] = encode({'mcpServers': {'archive': {'type': 'streamable-http', 'url': endpoint}}})
-    data[INDEX] = data[INDEX].replace(b'<head>', b'<head>' + META, 1)
+    data['mcp.json'] = encode({'mcpServers': {key: {'type': 'streamable-http', 'url': endpoint}}})
     require(sum(len(v) for k, v in data.items() if k.startswith(WORKBENCH)) <= 5 * 1024 * 1024,
             '工作台资源超过 5 MiB。')
     require(sum(map(len, data.values())) <= 16_000_000 and
@@ -99,14 +126,17 @@ def package(source, url, trusted_host=None):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
-    parser.add_argument('--url', required=True, help='已发布应用的 MCP HTTPS 地址')
+    parser.add_argument('--variant', choices=['personal', 'merchant', 'notion'], default='personal')
+    parser.add_argument('--url', help='已发布应用的 MCP HTTPS 地址')
     parser.add_argument('--trusted-host', help='自有存档服务完整域名，仅精确匹配')
-    parser.add_argument('--output', type=Path, default=OUTPUT, help='新的 ZIP 路径，已有文件不会覆盖')
+    parser.add_argument('--output', type=Path, help='新的 ZIP 路径，已有文件不会覆盖')
     args = parser.parse_args()
+    if not args.output:
+        args.output = OUTPUT if args.variant == 'personal' else OUTPUT.with_name('desk-' + args.variant + '-3.5.zip')
     try:
         require(args.output.suffix.lower() == '.zip' and args.output.resolve() != SOURCE.resolve(),
                 '请另选新的 ZIP 输出路径。')
-        raw = package(SOURCE, args.url, args.trusted_host)
+        raw = package(SOURCE if args.variant == 'personal' else CLOUD, args.url, args.trusted_host, args.variant)
         args.output.parent.mkdir(parents=True, exist_ok=True)
         fd = os.open(args.output, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
         with os.fdopen(fd, 'wb') as out:
@@ -115,7 +145,7 @@ def main():
         parser.error('目标已存在，请用 --output 选择新的文件名。')
     except (ValueError, BadZipFile, OSError, KeyError, TypeError) as exc:
         parser.error(str(exc) if type(exc) is ValueError else '请检查标准分发包和本机输出权限。')
-    print('本机专用包已生成，导入后请核对服务授权与读写结果。')
+    print('工作台安装包已生成，导入后请核对服务授权与读写结果。')
 
 
 if __name__ == '__main__':

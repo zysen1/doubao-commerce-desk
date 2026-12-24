@@ -1,16 +1,16 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
-  "name": "merchant-operations-v340",
-  "version": "3.4.0",
+  "name": "merchant-cloud-v350",
+  "version": "3.5.0",
   "description": "为工厂和网店准备的一站式跨境经营工作台，支持接手代运营、市场与竞品调研、买家开发、利润报价、短视频与社媒内容、上架、订单和广告复盘。",
   "extensions": {
     "com.doubao": {
       "displayName": {
-        "zh": "跨境电商运营工作台 · 3.4",
-        "en": "Global Commerce Desk 3.4.0"
+        "zh": "跨境电商运营工作台 · 3.5",
+        "en": "Global Commerce Desk 3.5"
       },
       "displayDescription": {
-        "zh": "工厂找买家、核报价，网店查同行、做内容、跟订单。可查海外话题和每日汇率，从买家评论生成商品页和视频草稿。",
+        "zh": "工厂找客户、做报价，网店做内容、跟订单。授权后，首次编辑会把项目存到你本人的飞书云文档。",
         "en": "A practical workspace for exporters and online shops. Find buyers, prepare quotes, plan posts and manage orders."
       },
       "icon": "./com.doubao/assets/icon.png",
@@ -20,7 +20,7 @@
             "zh": "飞书项目存档"
           },
           "displayDescription": {
-            "zh": "通过飞书官方服务定位、读取和更新本人创建的项目存档。"
+            "zh": "用本人账号授权。首次编辑时在你的飞书云空间创建存档，自动保存商品、客户、报价和草稿。请勿分享存档。"
           }
         }
       }

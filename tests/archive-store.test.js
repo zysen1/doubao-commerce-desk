@@ -162,3 +162,171 @@ test('reject oversized input before any RPC, malformed snapshots and payloads le
     await assert.rejects(decodeArchive(damaged), (e) => e.code === 'CORRUPT' && !e.message.includes('SECRET'))
   }
 })
+
+const alpha = 'a_A-'.repeat(8)
+const beta = 'b_B-'.repeat(8)
+function sharedService() {
+  const svc = { user: alpha, calls: [], records: new Map() }
+  svc.call = async (name, args) => {
+    svc.calls.push({ name, args })
+    if (!svc.user) return text({ error: 'AUTH' })
+    const scope = svc.user
+    const record = svc.records.get(scope) ?? { rev: 0 }
+    if (name === 'project_read') {
+      assert.deepEqual(args, {})
+      return structured({ ...record, scope })
+    }
+    assert.equal(name, 'project_save')
+    assert.deepEqual(Object.keys(args).sort(), ['expectedRev', 'payload', 'scope'])
+    if (scope !== args.scope) return text({ error: 'IDENTITY' })
+    if (args.expectedRev !== record.rev) return text({ error: 'CONFLICT' })
+    const receipt = { rev: record.rev + 1, at: Date.now(), scope }
+    svc.records.set(scope, { ...receipt, payload: args.payload })
+    return text(receipt)
+  }
+  return svc
+}
+
+test('shared auto-discovery needs no manual identifiers; empty reads and writes bind the service scope', async () => {
+  const svc = sharedService()
+  const a = await openArchiveStore(svc.call, { shared: true })
+  assert.equal(a.scope, undefined)
+  await assert.rejects(a.write(first, 0), { code: 'IDENTITY' })
+  assert.deepEqual(svc.calls, [])
+  assert.equal(await a.read(), null)
+  assert.equal(a.scope, alpha)
+  const meta = await a.write(first, 0)
+  assert.equal(svc.calls[1].args.scope, alpha)
+  assert.deepEqual(
+    svc.calls.map((c) => c.name),
+    ['project_read', 'project_save', 'project_read'],
+  )
+  const b = await openArchiveStore(svc.call, { shared: true })
+  assert.deepEqual(await b.read(), { ...meta, value: first })
+  assert.equal(b.scope, alpha)
+  assert.deepEqual(Object.keys(meta).sort(), ['at', 'rev'])
+})
+
+test('account changes between read and save cannot write the old account project into a fresh account', async () => {
+  const svc = sharedService()
+  const a = await openArchiveStore(svc.call, { shared: true })
+  await a.read()
+  svc.user = beta
+  await assert.rejects(a.write(first, 0), { code: 'IDENTITY' })
+  assert.equal(svc.calls.at(-1).args.scope, alpha)
+  assert.equal(svc.records.size, 0)
+  await assert.rejects(a.read(), { code: 'IDENTITY' })
+  const count = svc.calls.length
+  await assert.rejects(a.write(second, 0), { code: 'IDENTITY' })
+  assert.equal(svc.calls.length, count)
+  assert.equal(a.scope, alpha)
+  const b = await openArchiveStore(svc.call, { shared: true })
+  assert.equal(await b.read(), null)
+  const meta = await b.write(second, 0)
+  assert.equal(b.scope, beta)
+  svc.user = alpha
+  assert.equal(await a.read(), null)
+  await a.write(first, 0)
+  svc.user = beta
+  // Matching revisions on two accounts must not defeat isolation.
+  await assert.rejects(a.read(), { code: 'IDENTITY' })
+  assert.deepEqual(await b.read(), { ...meta, value: second })
+})
+
+test('pinned scope protects a retry after a fresh host or connector session and requires an initial read', async () => {
+  const svc = sharedService()
+  const a = await openArchiveStore(svc.call, { shared: true })
+  await a.read()
+  await a.write(first, 0)
+  a.close()
+  svc.user = beta
+  const retry = await openArchiveStore(svc.call, { shared: true, scope: a.scope })
+  await assert.rejects(retry.write(second, 0), { code: 'IDENTITY' })
+  await assert.rejects(retry.read(), { code: 'IDENTITY' })
+  assert.equal(retry.scope, undefined)
+  svc.user = alpha
+  assert.deepEqual((await retry.read()).value, first)
+  assert.equal(retry.scope, alpha)
+  assert.equal((await retry.write(second, 1)).rev, 2)
+  assert.equal(svc.records.has(beta), false)
+})
+
+test('missing, truncated and invalid scope strings never authorize reading or saving', async () => {
+  for (const scope of [
+    undefined,
+    null,
+    '',
+    'a'.repeat(15),
+    'x'.repeat(97),
+    alpha + '\n',
+    alpha + ' ',
+    alpha + '.',
+    3,
+    { key: alpha },
+  ]) {
+    const s = await openArchiveStore(async () => ({ rev: 0, scope }), { shared: true })
+    await assert.rejects(s.read(), { code: 'IDENTITY' })
+    assert.equal(s.scope, undefined)
+    await assert.rejects(s.write(first, 0), { code: 'IDENTITY' })
+    if (scope != null)
+      await assert.rejects(
+        openArchiveStore(async () => ({ rev: 0, scope: alpha }), { shared: true, scope }),
+        { code: 'IDENTITY' },
+      )
+  }
+  for (const scope of ['a'.repeat(16), 'a_b-'.repeat(24)]) {
+    const s = await openArchiveStore(async () => ({ rev: 0, scope }), { shared: true })
+    assert.equal(await s.read(), null)
+    assert.equal(s.scope, scope)
+  }
+})
+
+test('shared mode checks every save receipt and verification read even for identical payload and revision', async () => {
+  for (const position of ['receipt', 'readback']) {
+    for (const badScope of [undefined, beta, '!']) {
+      const svc = sharedService()
+      const a = await openArchiveStore(
+        async (name, args) => {
+          const result = await svc.call(name, args)
+          if (position === 'receipt' && name === 'project_save')
+            return { ...JSON.parse(result.content[0].text), scope: badScope }
+          if (position === 'readback' && name === 'project_read' && result.structuredContent.rev === 1)
+            result.structuredContent.scope = badScope
+          return result
+        },
+        { shared: true },
+      )
+      await a.read()
+      await assert.rejects(a.write(first, 0), { code: 'IDENTITY' })
+      assert.equal(a.scope, alpha)
+      const count = svc.calls.length
+      await assert.rejects(a.write(second, 0), { code: 'IDENTITY' })
+      assert.equal(svc.calls.length, count)
+    }
+  }
+})
+
+test('authorization loss blocks stale writes and invalid initial records do not publish a scope', async () => {
+  const svc = sharedService()
+  svc.user = null
+  const a = await openArchiveStore(svc.call, { shared: true })
+  await assert.rejects(a.read(), { code: 'AUTH' })
+  assert.equal(a.scope, undefined)
+  svc.user = alpha
+  assert.equal(await a.read(), null)
+  svc.user = null
+  await assert.rejects(a.write(first, 0), { code: 'AUTH' })
+  await assert.rejects(a.write(first, 0), { code: 'IDENTITY' })
+  svc.user = beta
+  await assert.rejects(a.read(), { code: 'IDENTITY' })
+  svc.user = alpha
+  assert.equal(await a.read(), null)
+  assert.equal((await a.write(first, 0)).rev, 1)
+  const b = await openArchiveStore(
+    async () => ({ rev: 1, at: Date.now(), payload: 'broken', scope: alpha }),
+    { shared: true },
+  )
+  await assert.rejects(b.read(), { code: 'CORRUPT' })
+  assert.equal(b.scope, undefined)
+  await assert.rejects(b.write(first, 0), { code: 'IDENTITY' })
+})

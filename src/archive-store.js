@@ -5,6 +5,7 @@ const maxPlain = 22 * 1024 * 1024
 const object = (value) => value !== null && typeof value === 'object' && !Array.isArray(value)
 const messages = {
   AUTH: '个人存档未连接或没有权限。',
+  IDENTITY: '当前账号与存档归属不一致，已暂停同步。',
   NETWORK: '未能确认保存结果，请重新读取个人存档。',
   FORMAT: '存档服务返回了无法识别的数据。',
   CONFLICT: '存档版本已变化，请先重新读取。',
@@ -127,8 +128,17 @@ function metadata(reply) {
   return { rev, at }
 }
 
-export async function openArchiveStore(call) {
+const validScope = (scope) => typeof scope === 'string' && /^[A-Za-z0-9_-]{16,96}$/.test(scope)
+
+export async function openArchiveStore(call, options = {}) {
   if (typeof call !== 'function') fail('AUTH')
+  const shared = options.shared === true
+  const expectedScope = options.scope
+  if (shared && expectedScope != null && !validScope(expectedScope)) fail('IDENTITY')
+  // An expected scope pins a retry. Only a successful authenticated read can
+  // authorize writes, even when the caller has remembered a previous scope.
+  let scope,
+    verifiedScope = false
   let closed = false,
     busy = false,
     uncertain = false,
@@ -138,9 +148,27 @@ export async function openArchiveStore(call) {
   }
   async function invoke(name, args) {
     live()
-    const raw = await call(name, args)
-    live()
-    return extract(raw)
+    try {
+      const raw = await call(name, args)
+      live()
+      const data = extract(raw)
+      if (shared) {
+        const pinned = scope ?? expectedScope
+        if (!validScope(data.scope) || (pinned != null && pinned !== data.scope)) fail('IDENTITY')
+      }
+      return data
+    } catch (error) {
+      if (error?.code === 'AUTH' || error?.code === 'IDENTITY') verifiedScope = false
+      throw error
+    }
+  }
+  function accept(data) {
+    if (shared) {
+      scope = data.scope
+      verifiedScope = true
+    }
+    revision = data.rev
+    uncertain = false
   }
   async function run(operation) {
     live()
@@ -154,33 +182,41 @@ export async function openArchiveStore(call) {
   }
   return {
     kind: 'archive',
+    get scope() {
+      return scope
+    },
     close() {
       closed = true
     },
     read: () =>
       run(async () => {
+        verifiedScope = false
         const data = await invoke('project_read', {})
         if (data.rev === 0) {
           if (data.payload != null || data.at != null) fail('FORMAT')
           if (revision > 0) fail('CONFLICT')
-          uncertain = false
+          accept(data)
           return null
         }
         const meta = metadata(data)
         if (meta.rev < revision) fail('CONFLICT')
         const value = await decodeArchive(data.payload)
         live()
-        revision = meta.rev
-        uncertain = false
+        accept(data)
         return { ...meta, value }
       }),
     write: (value, expectedRev) =>
       run(async () => {
+        if (shared && !verifiedScope) fail('IDENTITY')
         if (uncertain || expectedRev !== revision || expectedRev >= Number.MAX_SAFE_INTEGER) fail('CONFLICT')
         const payload = await encodeArchive(value)
         // Only a fresh read may resolve an interrupted write. Never replay blindly.
         uncertain = true
-        const saved = metadata(await invoke('project_save', { expectedRev, payload }))
+        // project_save must compare scope with the authenticated server identity
+        // and check the expected revision in the same operation as the write.
+        const args = { expectedRev, payload }
+        if (shared) args.scope = scope
+        const saved = metadata(await invoke('project_save', args))
         if (saved.rev !== expectedRev + 1) fail('CONFLICT')
         const remote = await invoke('project_read', {})
         if (remote.rev === 0) fail('CONFLICT')

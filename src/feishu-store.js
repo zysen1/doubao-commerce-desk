@@ -131,7 +131,7 @@ function checked(record) {
   return record
 }
 
-export async function openFeishuStore(call) {
+export async function openFeishuStore(call, { scope: expected } = {}) {
   if (typeof call !== 'function') fail('AUTH')
   let closed = false,
     busy = false,
@@ -144,7 +144,12 @@ export async function openFeishuStore(call) {
   }
   async function invoke(name, args) {
     alive()
-    const raw = await call(name, args)
+    let raw
+    try {
+      raw = await call(name, args)
+    } catch (error) {
+      serviceError(error)
+    }
     alive()
     return unpack(raw)
   }
@@ -156,6 +161,7 @@ export async function openFeishuStore(call) {
   }
   const user = await currentUser()
   const hash = await hashOwner(user)
+  if (expected != null && expected !== hash) fail('IDENTITY')
   const title = '跨境电商运营工作台-' + hash
   async function verifyIdentity() {
     if ((await currentUser()) !== user) fail('IDENTITY')
@@ -212,7 +218,11 @@ export async function openFeishuStore(call) {
   async function fetchById(id) {
     let markdown = ''
     for (let n = 0; n < 48; n++) {
-      const page = await invoke('fetch-doc', { doc_id: id, offset: markdown.length, limit: 20000 })
+      const page = await invoke('fetch-doc', {
+        doc_id: id,
+        offset: markdown.length,
+        limit: 20000,
+      })
       if ((page.doc_id || page.document_id) && documentId(page) !== id) fail('CONFLICT')
       if (clean(page.title) !== title) fail('IDENTITY')
       ownerMatches(page, user, false)
@@ -254,6 +264,7 @@ export async function openFeishuStore(call) {
 
   return {
     kind: 'feishu',
+    scope: hash,
     close() {
       closed = true
       seen = null
@@ -262,7 +273,10 @@ export async function openFeishuStore(call) {
       run(async () => {
         await verifyIdentity()
         const id = await discover()
-        if (!id) return null
+        if (!id) {
+          await verifyIdentity()
+          return null
+        }
         const latest = await fetchById(id)
         await verifyIdentity()
         bound = id
@@ -285,7 +299,10 @@ export async function openFeishuStore(call) {
         // No automatic repeat after a timeout: creation or replacement may have committed.
         uncertain = true
         if (!id) {
-          const result = await mutate('create-doc', { title, markdown: next.markdown })
+          const result = await mutate('create-doc', {
+            title,
+            markdown: next.markdown,
+          })
           ownerMatches(result, user, false)
           created = bound = documentId(result)
         } else {
