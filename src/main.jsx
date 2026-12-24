@@ -573,6 +573,7 @@ function App() {
       go(next)
     } else go(next)
   }
+  const projectFile = useRef(null)
   const device = useDevice(s, toast, embedded)
   const restoreDevice = () => M({ id: 'load', device: true, value: device.info.value })
   const folders = page === 'home' || page === 'projects' ? leadFolders(s) : []
@@ -654,6 +655,18 @@ function App() {
             />
           </label>
           <i className="pipe" />
+          {!hasUpdates && page === 'home' && (
+            <button
+              type="button"
+              className="flat quickSave"
+              onClick={() => projectFile.current?.click()}
+              aria-label="导入项目"
+              title="打开保存的项目 JSON，预览后再确认导入"
+            >
+              <FolderInput />
+              <span>导入项目</span>
+            </button>
+          )}
           {hasUpdates && page !== 'projects' && (
             <button
               className="flat quickSave"
@@ -680,6 +693,17 @@ function App() {
           </button>
         </div>
       </header>
+      <input
+        ref={projectFile}
+        hidden
+        type="file"
+        accept=".json"
+        onChange={(e) => {
+          const file = e.target.files?.[0]
+          e.target.value = ''
+          if (file) load(file)
+        }}
+      />
       {page !== 'home' && (
         <div className="subhead">
           <button className="ico back" aria-label="返回首页" onClick={() => go('home')}>
@@ -841,19 +865,10 @@ function App() {
               <b>当前项目</b>
               <p className="hint">项目文件包含客户与业务资料，请妥善保管。</p>
             </div>
-            <label className="btn">
+            <button type="button" className="btn" onClick={() => projectFile.current?.click()}>
               <FolderInput />
               导入项目
-              <input
-                hidden
-                type="file"
-                accept=".json"
-                onChange={(e) => {
-                  load(e.target.files[0])
-                  e.target.value = ''
-                }}
-              />
-            </label>
+            </button>
             <button className="btn primary" onClick={exportAll} disabled={packing}>
               <FolderDown />
               {packing ? '正在整理素材…' : '导出项目'}

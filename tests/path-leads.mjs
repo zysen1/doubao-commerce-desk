@@ -134,8 +134,11 @@ try {
   // Reopen in a new profile, so local UI state cannot mask a failed JSON import.
   const restored = await start(390)
   await expect(restored.getByText(customer, { exact: false })).toHaveCount(0)
-  await button(restored, '我的项目').click()
-  await restored.locator('input[type=file][accept=".json"]').setInputFiles({
+  const openProject = button(restored, '导入项目')
+  await openProject.focus()
+  await expect(openProject).toBeFocused()
+  const [chooser] = await Promise.all([restored.waitForEvent('filechooser'), openProject.press('Enter')])
+  await chooser.setFiles({
     name: 'restored.json',
     mimeType: 'application/json',
     buffer: project,
