@@ -1136,3 +1136,25 @@ button.od-search,
   font-size: 13px;
   padding: 7px 11px;
 }
+
+.v3 .headerTools .project-state {
+  color: var(--muted);
+  font-size: 12px;
+  white-space: nowrap;
+  gap: 6px;
+}
+.project-state i {
+  display: inline-block;
+  height: 7px;
+  width: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.v3 .headerTools .project-state.saved i { background: #149568 }
+.v3 .headerTools .project-state:is(.error,.resume) { color: #ab510a }
+.v3 .headerTools .project-state:is(.saving,.idle) { color: var(--accent) }
+@media(max-width: 640px) {
+  .v3 .headerTools .project-state { min-height:32px; min-width:24px; justify-content:center }
+  .v3 .headerTools .project-state span { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) }
+  .v3 .headerTools .project-state i { height:9px; width:9px }
+}

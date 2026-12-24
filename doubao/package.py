@@ -174,6 +174,7 @@ def prepare(with_web=True, folder=ROOT / 'native-build'):
     chat_meta['name'] = 'merchant-plugin'
     chat_ext = chat_meta['extensions']['com.doubao']
     chat_ext.pop('banner', None)
+    chat_ext.pop('mcpServers', None)
     chat_ext['displayName'] = {'zh':'跨境营销助手','en':'Cross-border Marketing Assistant'}
     chat_ext['displayDescription']['zh'] = '在豆包对话中使用推广计划、广告与沟通、商品建档、热点、分镜、社媒、店铺上新与获客归因八项技能。'
     for path, data in package.items():
@@ -186,6 +187,7 @@ def prepare(with_web=True, folder=ROOT / 'native-build'):
         chat[path] = data
         put(CHAT/path,data)
     if with_web:
+        package[Path('mcp.json')] = (BENCH/'mcp.json').read_bytes()
         package[MANIFEST] = (BENCH/MANIFEST).read_bytes()
         cfg = json.loads(package[MANIFEST])
         html = cfg['reconfig']['home']['entrypoint']['target']['html']

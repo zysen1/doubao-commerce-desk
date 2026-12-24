@@ -2,6 +2,14 @@
 // foreground user action should trigger send/open/save. No credentials here.
 import { App } from '@modelcontextprotocol/ext-apps'
 
+import { DoubaoExtensions } from '@doubao-dev/doubao-mcp-extensions'
+const personal =
+  typeof document !== 'undefined' &&
+  document.querySelector('meta[name="project-service"]')?.content === 'archive'
+const server = personal ? 'archive' : 'feishu'
+const archiveTools = personal
+  ? new Set(['project_read', 'project_save'])
+  : new Set(['get-user', 'search-doc', 'create-doc', 'fetch-doc', 'update-doc'])
 let connecting
 const listeners = new Set()
 let context = {}
@@ -13,10 +21,11 @@ function report(changes = {}) {
 
 async function start() {
   const app = new App(
-    { name: 'merchant-operations-v331', version: '3.3.1' },
+    { name: personal ? 'merchant-archive-v340' : 'merchant-operations-v340', version: '3.4.0' },
     { availableDisplayModes: ['fullscreen'] },
     { autoResize: false },
   )
+  const ext = new DoubaoExtensions(app)
   app.onhostcontextchanged = report
   await app.connect(undefined, { timeout: 15000 })
   const caps = app.getHostCapabilities() || {}
@@ -26,6 +35,14 @@ async function start() {
 
   return {
     capabilities: caps,
+    personal,
+    projectCall: ext.workbench?.callServerTool
+      ? async (name, args) => {
+          if (!archiveTools.has(name)) throw new Error('不支持的存档操作')
+          return ext.workbench.callServerTool({ server, name, arguments: args }, { timeout: 45000 })
+        }
+      : null,
+    onLeave: ext.pageVisibility?.isSupported() ? (cb) => ext.pageVisibility.onPageLeave(cb) : null,
     async send(text, imageDataURL) {
       if (!caps.message || (Object.keys(caps.message).length && !caps.message.text)) {
         throw new Error('当前宿主不支持提交文字，请复制任务到豆包输入框。')

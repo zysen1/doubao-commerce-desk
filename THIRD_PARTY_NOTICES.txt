@@ -4,6 +4,7 @@ The workbench frontend bundles code from the following packages.
 These components retain their respective licenses and notices.
 The build process selects modules, bundles and minifies the code.
 
+@doubao-dev/doubao-mcp-extensions@0.0.5
 @modelcontextprotocol/ext-apps@1.7.5
 @modelcontextprotocol/sdk@1.29.0
 lucide-react@0.562.0
@@ -13,6 +14,73 @@ scheduler@0.28.0
 three@0.182.0
 zod-to-json-schema@3.25.2
 zod@4.6.7
+
+========================================================================
+@doubao-dev/doubao-mcp-extensions@0.0.5
+https://www.npmjs.com/package/@doubao-dev/doubao-mcp-extensions/v/0.0.5
+
+LICENSE
+
+© 春田知韵. All rights reserved.
+
+Use is subject to the Legal Agreements outlined here:
+
+用户协议：豆包开放平台用户协议
+https://open.doubao.com/terms
+
+隐私政策：豆包开放平台隐私政策
+https://open.doubao.com/privacy
+
+数据处理协议：豆包开放平台数据处理协议
+https://open.doubao.com/DPA
+
+Third-party software
+
+The statement above applies to the project-owned portions of this software.
+Third-party components remain governed by their respective licenses in LICENSES/.
+Component names, licenses and project links are listed in
+THIRD_PARTY_SOFTWARE_NOTICE.json. Attribution and modification notices are
+provided in NOTICE.
+
+NOTICE
+
+Doubao MCP Extensions Preview
+
+This independent App-side namespace adaptation is based on the
+app API implementation distributed in @openai/mcp-extensions version 0.2.1.
+Upstream: https://github.com/openai/mcp-extensions (typescript directory)
+Upstream license: Apache License 2.0; preserved verbatim in LICENSES/Apache-2.0.txt.
+
+Modified on 2026-10-28 for local interoperability preparation:
+- OpenAI extension keys and methods changed to the doubao namespace.
+- MCP and MCP Apps standard method names retained.
+- Added read-only doubao/context accessor.
+- Omitted automatic document styling and app.connect monkey-patching.
+- Narrowed capability gates to actual object-valued Host declarations.
+
+This is not an official Doubao SDK release. It does not implement or advertise
+missing Host aliases, server-side Forms/Settings/Onboarding, or permissions.
+
+Modified on 2026-11-14 by ByteDance Ltd. and/or its affiliates.:
+- Added copyright and SPDX notices to SDK sources and emitted artifacts.
+- Added an isolated software-package review workflow and security policy.
+- Updated the direct Zod dependency for GHSA-mrhx-c7xc-m3w5.
+
+Copyright (c) 2026 ByteDance Ltd. and/or its affiliates.
+
+Third-party runtime helpers
+
+The CommonJS distribution includes module-export helpers from esbuild.
+Upstream: https://github.com/evanw/esbuild
+License: MIT; preserved verbatim in LICENSES/esbuild-MIT.txt.
+Copyright (c) 2020 Evan Wallace
+
+Project-owned portions
+
+© 春田知韵. All rights reserved.
+Use is subject to the legal agreements listed in LICENSE.
+Third-party components retain the licenses identified above and in
+THIRD_PARTY_SOFTWARE_NOTICE.json.
 
 ========================================================================
 @modelcontextprotocol/ext-apps@1.7.5

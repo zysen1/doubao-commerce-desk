@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react'
+import React, { useState, useEffect, useRef, useMemo } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
   Globe2,
@@ -76,7 +76,8 @@ import Calendar from './Calendar'
 import Fulfillment from './Fulfillment'
 import Channels from './Channels'
 import Visual from './Visual'
-import { useDevice, DeviceRow, leadFolders } from './Device.jsx'
+import { resumeView } from './resume-view.js'
+import { useDevice, DeviceRow, leadFolders, SaveState } from './Device.jsx'
 import './desk.css'
 import { Connections } from './Live.jsx'
 import Reviews from './Reviews.jsx'
@@ -218,9 +219,21 @@ function summarize(title, body, m) {
   const simple = body.split('\n')[0].split('。')[0]
   return simple.length > 72 ? simple.slice(0, 72) + '…' : simple + '。'
 }
+// A standalone personal copy can carry an initial project. An existing device
+// snapshot wins, and the distributable never includes a merchant's data.
+function firstProject() {
+  const seed = !embedded && document.getElementById('initial-project')
+  if (seed)
+    try {
+      return validateProject(JSON.parse(seed.textContent))
+    } catch {}
+  return initial
+}
+const boot = firstProject()
+const bootView = resumeView(boot)
 function App() {
-  const [s, set] = useState(initial),
-    [page, P] = useState('home'),
+  const [s, set] = useState(boot),
+    [page, P] = useState(bootView.page),
     [modal, M] = useState(null),
     [msg, N] = useState(''),
     [scene, L] = useState(scenes[0]),
@@ -228,7 +241,8 @@ function App() {
     [topic, T] = useState(null),
     [tracking, setTracking] = useState(null),
     [packing, setPacking] = useState(false)
-  const [entry, setEntry] = useState(null),
+  const [entry, setEntry] = useState(bootView.entry),
+    [leadView, setLeadView] = useState(null),
     [importSession, setImportSession] = useState(0),
     [priceView, setPriceView] = useState(null),
     [breadcrumb, crumb] = useState(null)
@@ -274,6 +288,7 @@ function App() {
     if (id === 'home' || id === 'projects' || id === breadcrumb) crumb(null)
     else if (['route', 'handover'].includes(page)) crumb(page)
     setEntry(null)
+    setLeadView(null)
     setPriceView(null)
     if (labels[id] && id !== 'handover' && page !== id) {
       set((old) => ({
@@ -391,7 +406,7 @@ function App() {
     patch({
       drafts: [{ title, text, source, sku: active, id: uid(), market, at: dateTime() }, ...drafts],
     })
-    toast('已存入本次项目，离开前请导出项目')
+    toast('已加入项目草稿')
   }
   async function refresh(search = term) {
     const n = ++feedId.current
@@ -574,7 +589,6 @@ function App() {
     } else go(next)
   }
   const projectFile = useRef(null)
-  const device = useDevice(s, toast, embedded)
   const restoreDevice = () => M({ id: 'load', device: true, value: device.info.value })
   const folders = page === 'home' || page === 'projects' ? leadFolders(s) : []
   const incoming = modal?.id === 'load' ? leadFolders(modal.value) : []
@@ -623,6 +637,29 @@ function App() {
     Object.keys(data).some((k) => !k.startsWith('recent-')) ||
     s.mode,
   )
+  const snapshot = useMemo(
+    () => ({ project: s, view: resumeView(s, { page, entry: leadView ?? entry, priceView }) }),
+    [s, page, entry, leadView, priceView],
+  )
+  function restoreSnapshot({ project, view }) {
+    set(project)
+    P(view.page)
+    setEntry(view.entry)
+    setLeadView(null)
+    setPriceView(view.priceView)
+    setImportSession((n) => n + 1)
+    crumb(null)
+    setTracking(null)
+    from(false)
+    setInput({ value: '', photoInput: null })
+    const creative = project.data['creative-' + project.active + '-' + project.market] || {}
+    C(Object.hasOwn(platforms, creative.channel) ? creative.channel : 'tiktok')
+    L(scenes.find((x) => x.id === creative.scene) || scenes[0])
+    T(null)
+    Q('')
+    close()
+  }
+  const device = useDevice(snapshot, toast, embedded, host, restoreSnapshot, hasUpdates)
   return (
     <div className={'shell v3 ' + (page === 'home' ? 'od-root' : '')}>
       <header className="mast">
@@ -655,6 +692,7 @@ function App() {
             />
           </label>
           <i className="pipe" />
+          <SaveState device={device} open={() => go('projects')} />
           {!hasUpdates && page === 'home' && (
             <button
               type="button"
@@ -672,11 +710,11 @@ function App() {
               className="flat quickSave"
               onClick={exportAll}
               disabled={packing}
-              title="下载项目文件，下次从「我的项目」导入继续"
+              title="下载一份项目备份"
               aria-label="保存项目"
             >
               <FolderDown />
-              <span>{packing ? '整理中' : '保存项目'}</span>
+              <span>{packing ? '整理中' : '备份'}</span>
             </button>
           )}
           <button className="flat" onClick={() => go('projects')}>
@@ -750,7 +788,7 @@ function App() {
       )}
       {page === 'home' && device.info.status === 'resume' && (
         <button className="od-resume" onClick={restoreDevice}>
-          <FolderOpen /> 继续上次保存在本机的项目 <ChevronRight />
+          <FolderOpen /> 继续上次保存的项目 <ChevronRight />
         </button>
       )}
       {page === 'home' && folders.length > 0 && (
@@ -800,6 +838,7 @@ function App() {
           key={active + market + (entry || '') + importSession}
           {...leads}
           entry={entry}
+          onViewChange={setLeadView}
           openTrial={openTrial}
         />
       )}
@@ -1134,7 +1173,7 @@ function App() {
             {incoming.reduce((sum, group) => sum + group.count, 0)} 条客户记录。
             {incoming.length > 0 && '导入后可在首页继续跟进，在「我的项目」按商品和市场查看全部客户。'}
             导入会替换当前项目，未备份的改动将丢失。
-            {device.info.status === 'saved' && !modal.device && '本机副本也会更新为导入内容。'}
+            {device.info.status === 'saved' && !modal.device && '自动存档也会更新为导入内容。'}
           </p>
           <div className="actions">
             <button className="btn" onClick={exportAll}>
@@ -1143,7 +1182,7 @@ function App() {
             <button
               className="btn primary"
               onClick={() => {
-                if (modal.device) device.resume()
+                if (modal.device) return device.resume()
                 crumb(null)
                 setInput({ value: '', photoInput: null })
                 set({
@@ -1197,7 +1236,9 @@ function Guide({ close, go }) {
           搜「报价」「TikTok」「没订单」。点击带豆包的操作会先显示确认页。结果在豆包会话里查看，发帖、上架和付款需要另外操作。
         </p>
         <h3>下次继续</h3>
-        <p>离开前「保存项目」，下次从「我的项目」导入 JSON。档案包含客户及业务记录，仅在授权范围内保管。</p>
+        <p>
+          看右上角的存档状态。显示「已自动保存」后，下次打开会继续上次的工作。如果未连接，请先下载备份。项目含客户资料，请妥善保管。
+        </p>
       </div>
       <div className="actions">
         <button className="btn" onClick={() => go('handover')}>

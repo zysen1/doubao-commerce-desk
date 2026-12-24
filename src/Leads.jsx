@@ -896,7 +896,7 @@ function ImportLeads({ product, market, items, nav, toast, save }) {
               disabled={!preview.items.length}
               onClick={() => {
                 nav('list', { items: [...preview.items, ...items], filter: '全部' })
-                toast('已导入 ' + preview.items.length + ' 家，离开前请保存项目')
+                toast('已导入 ' + preview.items.length + ' 家客户')
               }}
             >
               确认导入 {preview.items.length} 家
@@ -1459,6 +1459,7 @@ export default function Leads({
   state = {},
   update,
   entry,
+  onViewChange,
   ask,
   save,
   toast,
@@ -1491,6 +1492,7 @@ export default function Leads({
   function nav(to, changes = {}) {
     patch({ view: to, ...changes })
     show(to)
+    onViewChange?.(to)
     if (home.current?.getBoundingClientRect().top < 0) home.current.scrollIntoView({ block: 'start' })
   }
   function set(fields) {
@@ -1534,7 +1536,7 @@ export default function Leads({
       filter: '全部',
       ...(quick ? { finder: { ...state.finder, company: '', site: '', evidence: '' } } : {}),
     })
-    toast('已保存到客户表，离开前请保存项目')
+    toast('已加入客户表')
   }
   const props = {
     product,

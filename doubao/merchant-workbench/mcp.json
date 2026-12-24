@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "feishu": {
+      "type": "streamable-http",
+      "url": "https://mcp.feishu.cn/mcp",
+      "headers": {
+        "X-Lark-MCP-Allowed-Tools": "get-user,search-doc,create-doc,fetch-doc,update-doc"
+      }
+    }
+  }
+}
