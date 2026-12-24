@@ -76,7 +76,7 @@ import Calendar from './Calendar'
 import Fulfillment from './Fulfillment'
 import Channels from './Channels'
 import Visual from './Visual'
-import { useDevice, DeviceRow } from './Device.jsx'
+import { useDevice, DeviceRow, leadFolders } from './Device.jsx'
 import './desk.css'
 import { Connections } from './Live.jsx'
 import Reviews from './Reviews.jsx'
@@ -189,8 +189,9 @@ function Select({ value, items, onChange, label }) {
     </select>
   )
 }
+const buyerResearch = (title, body) => title.startsWith('查找') && body.includes('导入客户表')
 function summarize(title, body, m) {
-  if (title.startsWith('查找') && body.includes('导入客户表'))
+  if (buyerResearch(title, body))
     return '只查公开来源。复制豆包返回的表格，在「导入客户表」粘贴并核对，确认后入库。不会联系买家。'
   if (title.endsWith('豆包精修'))
     return '豆包会根据商品资料改写正文。收到结果后，复制需要的部分，点「粘贴豆包成稿」即可保留。'
@@ -228,6 +229,7 @@ function App() {
     [tracking, setTracking] = useState(null),
     [packing, setPacking] = useState(false)
   const [entry, setEntry] = useState(null),
+    [importSession, setImportSession] = useState(0),
     [priceView, setPriceView] = useState(null),
     [breadcrumb, crumb] = useState(null)
   const [input, setInput] = useState({ value: '', photoInput: null })
@@ -308,6 +310,7 @@ function App() {
     M({
       id: 'ask',
       title,
+      buyerTable: page === 'leads' && buyerResearch(title, body),
       summary: summarize(title, body, market),
       routeLabel: assistFor(title, page).label,
       text:
@@ -570,8 +573,27 @@ function App() {
       go(next)
     } else go(next)
   }
-  const device = useDevice(s, toast)
+  const device = useDevice(s, toast, embedded)
   const restoreDevice = () => M({ id: 'load', device: true, value: device.info.value })
+  const folders = page === 'home' || page === 'projects' ? leadFolders(s) : []
+  const incoming = modal?.id === 'load' ? leadFolders(modal.value) : []
+  function openCustomers(folder) {
+    patch({
+      active: folder.product.id,
+      market: folder.market,
+      ...(market === folder.market
+        ? {}
+        : { products: products.map((p) => switchListing(p, market, folder.market)) }),
+    })
+    go('leads')
+    setEntry('list')
+  }
+  function receiveBuyerTable() {
+    go('leads')
+    // Returning from Find may already have 'import' as its original entry point.
+    setImportSession((n) => n + 1)
+    setEntry('import')
+  }
   const common = { ...mk, mode, updateProduct, photo: assets(product)[0]?.[0], run, addImage }
   const scope = (name) => ({ ...common, ...area(name + '-' + active + '-' + market) })
   const leads = scope('leads')
@@ -707,6 +729,15 @@ function App() {
           <FolderOpen /> 继续上次保存在本机的项目 <ChevronRight />
         </button>
       )}
+      {page === 'home' && folders.length > 0 && (
+        <button className="od-resume" onClick={() => openCustomers(folders[0])}>
+          <UsersRound />
+          <span className="od-lead-folder">
+            继续跟进 {folders[0].count} 家客户 · {markets[folders[0].market]} · {folders[0].product.name}
+          </span>
+          <ChevronRight />
+        </button>
+      )}
       {page === 'home' && (
         <Desk
           feed={feed}
@@ -741,7 +772,12 @@ function App() {
           <Profit key={active + market + mode} {...scope('profit')} />
         ))}
       {page === 'leads' && (
-        <Leads key={active + market + (entry || '')} {...leads} entry={entry} openTrial={openTrial} />
+        <Leads
+          key={active + market + (entry || '') + importSession}
+          {...leads}
+          entry={entry}
+          openTrial={openTrial}
+        />
       )}
       {page === 'calendar' && <Calendar key={active + market + mode} {...scope('calendar')} />}
       {page === 'reviews' && <Reviews key={active + market} {...scope('reviews')} />}
@@ -803,7 +839,7 @@ function App() {
           <div className="bar">
             <div className="grow">
               <b>当前项目</b>
-              <p className="hint">导出项目文件，下次导入就能接着做。请妥善保管客户与业务资料。</p>
+              <p className="hint">项目文件包含客户与业务资料，请妥善保管。</p>
             </div>
             <label className="btn">
               <FolderInput />
@@ -824,6 +860,22 @@ function App() {
             </button>
           </div>
           <DeviceRow device={device} resume={restoreDevice} />
+          {folders.length > 0 && (
+            <section className="sec">
+              <h2>项目里的客户</h2>
+              <div className="row wrap">
+                {folders.map((folder) => (
+                  <button
+                    className="btn od-lead-folder"
+                    key={folder.product.id + '-' + folder.market}
+                    onClick={() => openCustomers(folder)}
+                  >
+                    {markets[folder.market]} · {folder.product.name} · {folder.count} 家客户 <ChevronRight />
+                  </button>
+                ))}
+              </div>
+            </section>
+          )}
           <div className="lineHead">
             <h2>商品档案</h2>
             <button className="more" onClick={() => M({ id: 'new' })}>
@@ -959,7 +1011,9 @@ function App() {
           }}
         />
       )}
-      {modal?.id === 'ask' && <SendDialog {...base} {...modal} close={close} />}
+      {modal?.id === 'ask' && (
+        <SendDialog {...base} {...modal} close={close} receiveBuyerTable={receiveBuyerTable} />
+      )}
       {modal?.id === 'copy' && (
         <Modal title="选中后复制" close={close}>
           <textarea rows={6} autoFocus readOnly onFocus={(e) => e.target.select()} value={modal.text} />
@@ -1061,8 +1115,10 @@ function App() {
       {modal?.id === 'load' && (
         <Modal title="打开存档" close={close}>
           <p>
-            将载入 {modal.value.products.length} 个商品、{modal.value.drafts.length}{' '}
-            份草稿。导入会替换当前项目，未备份的改动将丢失。
+            将载入 {modal.value.products.length} 个商品、{modal.value.drafts.length} 份草稿、
+            {incoming.reduce((sum, group) => sum + group.count, 0)} 条客户记录。
+            {incoming.length > 0 && '导入后可在首页继续跟进，在「我的项目」按商品和市场查看全部客户。'}
+            导入会替换当前项目，未备份的改动将丢失。
             {device.info.status === 'saved' && !modal.device && '本机副本也会更新为导入内容。'}
           </p>
           <div className="actions">
@@ -1200,6 +1256,8 @@ function EditDraft({ d, close, update, save, copy }) {
 }
 function SendDialog({
   title,
+  buyerTable,
+  receiveBuyerTable,
   text,
   photo,
   summary,
@@ -1217,7 +1275,9 @@ function SendDialog({
     [busy, W] = useState(false),
     [error, E] = useState('')
   const [caps, setCaps] = useState(undefined)
+  const mounted = useRef(true)
   useEffect(() => {
+    mounted.current = true
     let active = true
     if (embedded)
       host.then((app) => {
@@ -1227,6 +1287,7 @@ function SendDialog({
       })
     return () => {
       active = false
+      mounted.current = false
     }
   }, [])
   const textOK = caps?.message && (Object.keys(caps.message).length === 0 || caps.message.text)
@@ -1240,9 +1301,21 @@ function SendDialog({
       const app = await host
       if (!app) throw Error('豆包未连接。可复制任务，粘贴到豆包工作中继续。')
       const out = await app.send(value, include ? photo : null)
+      if (!mounted.current) return
       addDraft(title, value, '豆包任务')
+      if (buyerTable && out.status === 'submitted') {
+        receiveBuyerTable()
+        toast('调研已提交。等豆包回复后，复制表格和表头，粘贴到这里预览。')
+        return
+      }
       close()
-      toast(out.status === 'submitted' ? '已提交给豆包，请在会话查看进度' : '任务已交给豆包，请在会话确认')
+      toast(
+        buyerTable
+          ? '请先在豆包会话确认提交。收到表格后到「导入客户表」粘贴。'
+          : out.status === 'submitted'
+            ? '已提交给豆包，请在会话查看进度'
+            : '任务已交给豆包，请在会话确认',
+      )
     } catch (e) {
       E(e.message)
     } finally {

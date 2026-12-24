@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { leadTrial, pieceCount } from '../src/lead-pricing.js'
+import { hasInquiry, leadTrial, pieceCount, referenceLimit } from '../src/lead-pricing.js'
 import { estimate, quotation } from '../src/economics.js'
 
 const row = {
@@ -15,6 +15,36 @@ const row = {
   terms: 'FOB Shanghai',
   validity: '2027-05-01',
 }
+
+test('a company, source label, stage or public listing price does not confirm a real inquiry', () => {
+  assert.equal(hasInquiry({ ...row, source: '客户来询', stage: '有询盘', inquiry: ' ' }), false)
+  assert.equal(hasInquiry({ ...row, inquiryConfirmed: 'false' }), false)
+  assert.equal(hasInquiry({ ...row, inquiry: 'Please quote 500 pieces.' }), true)
+  assert.equal(hasInquiry({ ...row, inquiryConfirmed: true }), true)
+})
+
+test('internal reference shows gross first and a conservative all-in cap without inventing profit', () => {
+  const input = { price: '0.55', units: '1000' }
+  assert.equal(referenceLimit(input, 'US').gross, 55000)
+  assert.equal(referenceLimit(input, 'US').cny, undefined)
+  const { result, cny } = referenceLimit({ ...input, exchange: '6.7' }, 'US')
+  assert.equal(cny, '3,685.00')
+  assert.equal(result.profit, undefined)
+  assert.deepEqual(result.missing, ['cost', 'freight'])
+  assert.equal(quotation({ result }), '')
+  assert.equal(referenceLimit({ price: '100', units: '3', exchange: '0.047899' }, 'JP').cny, '14.36')
+  assert.equal(referenceLimit({ price: '0,55', units: '10', exchange: '7,2' }, 'DE').cny, '39.60')
+})
+
+test('no guessed amount for missing, invalid or mismatched units and currency precision', () => {
+  for (const input of [{}, { price: '0' }, { units: '12 kg' }, { units: '1.5' }, { price: '0.005' }]) {
+    const base = Object.keys(input).length ? { price: '1.5', units: '10' } : {}
+    const value = referenceLimit({ ...base, ...input, exchange: '7.2' }, 'US')
+    assert.equal(value.gross, undefined)
+    assert.equal(value.cny, undefined)
+  }
+  assert.equal(referenceLimit({ price: '10', units: '50', exchange: '0' }, 'US').cny, undefined)
+})
 
 function withTrial(lead = row) {
   const { source, sheet } = leadTrial(lead, 'US')

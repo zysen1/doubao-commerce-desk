@@ -1,6 +1,26 @@
-import { regions, sheetFor } from './economics.js'
+import { estimate, regions, sheetFor } from './economics.js'
 
 const clean = (value) => (typeof value === 'string' ? value.trim() : '')
+
+export const hasInquiry = (row) => Boolean(clean(row.inquiry)) || row.inquiryConfirmed === true
+
+// Only public reference values live here. Do not supply zeroes for unknown production or freight costs.
+export function referenceLimit(input, market) {
+  const fields = { price: clean(input.price), units: clean(input.units), exchange: clean(input.exchange) }
+  const result = estimate(fields, market, 'factory')
+  const { precision } = regions[market]
+  const scaled = (value, digits) => {
+    const [whole, fraction = ''] = value.normalize('NFKC').replace(',', '.').split('.')
+    return BigInt((whole || '0') + fraction.padEnd(digits, '0'))
+  }
+  if (!fields.price || !fields.units || result.errors.price || result.errors.units) return { result }
+  const gross = scaled(fields.price, precision) * scaled(fields.units, 0)
+  if (!fields.exchange || result.errors.exchange) return { result, gross: Number(gross) }
+  // Round the maximum spend down to a whole fen so that it cannot exceed the gross value.
+  const fen = (gross * scaled(fields.exchange, 6)) / 10n ** BigInt(precision + 4)
+  const cny = (fen / 100n).toLocaleString('zh-CN') + '.' + String(fen % 100n).padStart(2, '0')
+  return { result, gross: Number(gross), cny }
+}
 
 function sameValue(field, typed, source, market) {
   if (typed === source) return true

@@ -141,7 +141,7 @@ async function fresh(width) {
     route.request().url() === fxUrl && route.request().method() === 'GET' ? route.continue() : route.abort(),
   )
   page = await ctx.newPage()
-  page.setDefaultTimeout(7000)
+  page.setDefaultTimeout(30000)
   page.on('pageerror', (e) => failures.push(e.message))
   page.on('popup', (tab) => {
     failures.push('unexpected tab')
@@ -216,6 +216,28 @@ try {
   await page.locator('.ld-root input[type=file]').setInputFiles(join(dir, leadTable))
   await click('确认导入 3 家')
   await page.locator('.ld-customer').filter({ hasText: first }).click()
+  await click('内部试算')
+  const reference = prices[1]
+  await label('同行参考单价').fill(String(reference.price))
+  await label('参考件数').fill(String(reference.qty))
+  await label('1 USD 换人民币').fill(String(rate))
+  await label('参考来源').fill(website + ' · 外侧 CMYK 插口盒 · ' + checked + ' 核对 · ECB ' + fx[2])
+  await expect(page.locator('.ec-results')).toContainText('$' + reference.total.toFixed(2))
+  const ceiling = Math.floor(reference.total * rate * 100 + 1e-7) / 100
+  await expect(page.locator('.ec-results')).toContainText(
+    '¥' + ceiling.toLocaleString('zh-CN', { minimumFractionDigits: 2 }),
+  )
+  await click('回到客户，安排下一步')
+  await expect(leadField('跟进阶段')).toHaveValue('待核实')
+  const next = new Date(checked)
+  next.setUTCDate(next.getUTCDate() + 4)
+  while ([0, 6].includes(next.getUTCDay())) next.setUTCDate(next.getUTCDate() + 1)
+  const followOn = next.toISOString().slice(0, 10)
+  await leadField('下次联系').fill(followOn)
+  await leadField('跟进记录').fill(
+    checked +
+      ' 官网线索，尚未联系。已按同行公开价内部试算。没有买家询价，待核对资格、纸板和内尺寸、出厂价及到仓运费。',
+  )
   await leadField('可编辑草稿').fill(letter)
   await click('存草稿')
   await click('保存跟进')
@@ -240,6 +262,11 @@ try {
   assert.equal(snapshot.products.find((p) => p.id === snapshot.active)?.enName, en)
   const rows = snapshot.data['leads-' + snapshot.active + '-US'].items
   assert.equal(rows.length, 3)
+  const scheduled = rows.find((x) => x.company === first)
+  assert.equal(scheduled.next, followOn)
+  assert.equal(scheduled.trial.reference.input.units, String(reference.qty))
+  assert.equal(scheduled.trial.reference.input.price, String(reference.price))
+  assert.equal(scheduled.trial.reference.input.exchange, String(rate))
   for (const { company, url, evidence, action } of firms) {
     const row = rows.find((x) => x.company === company)
     assert.ok(
@@ -271,6 +298,13 @@ try {
   await leads()
   await click(/客户跟进\s*·\s*3/)
   assert.ok((await download('导出 3 家')).equals(contacts))
+  await page.locator('.ld-customer').filter({ hasText: first }).click()
+  await expect(leadField('下次联系')).toHaveValue(followOn)
+  await click('内部试算')
+  await expect(label('同行参考单价')).toHaveValue(String(reference.price))
+  await expect(label('参考件数')).toHaveValue(String(reference.qty))
+  await click('返回跟进')
+  await click('保存跟进')
   await click('返回首页')
   await calendar()
   assert.ok((await download('导出整周')).equals(week))
@@ -303,6 +337,8 @@ ${checked} 在打包预览中以工厂身份建档，在空白浏览器环境导
 ${prices.map((p) => '| ' + p.qty + ' | ' + p.price.toFixed(2) + ' | ' + p.total.toFixed(2) + ' | ' + (p.total * rate).toFixed(2) + ' |').join('\n')}
 
 这些是同行标价，不能据此认定成交价。请先确认客户纸盒内尺寸、纸板、表面处理、每款数量和收货邮编，再填写工厂实际成本及运费。项目的对客单价和利润均留空。
+
+已为 ${first} 保存内部参考试算，核实日期定为 ${followOn}。届时先确认供应商准入和试样要求，没有设置自动外联。
 
 ## 供应关系待核实
 

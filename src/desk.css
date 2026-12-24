@@ -1090,6 +1090,20 @@ button.od-search,
 .od-resume svg:last-child {
   margin-left: auto;
 }
+.od-resume .od-lead-folder {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.btn.od-lead-folder {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  height: auto;
+  text-align: left;
+}
 
 .od-local {
   display: flex;

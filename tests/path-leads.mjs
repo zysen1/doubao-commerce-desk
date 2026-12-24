@@ -140,9 +140,11 @@ try {
     mimeType: 'application/json',
     buffer: project,
   })
+  await expect(restored.getByText(/3 条客户记录/)).toBeVisible()
   await button(restored, '确认导入').click()
   await expect(restored.locator('.od-product')).toContainText(product)
-  await (await reminder(restored)).click()
+  await reminder(restored)
+  await button(restored, /继续跟进 3 家客户/).click()
   await expect(restored.locator('.ld-customer')).toHaveCount(3)
   await restored.locator('.ld-customer').filter({ hasText: customer }).click()
   for (const [name, value] of [

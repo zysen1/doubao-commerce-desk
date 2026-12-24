@@ -118,3 +118,14 @@ test('Website markup does not bypass the HTTPS and user-info checks', () => {
   assert.equal(result.items.length, 0)
   assert.equal(result.issues.length, 3)
 })
+
+test('an explanatory footer is skipped without inventing an extra company', () => {
+  const source = header + '\n' + entry + '\n以上只供参考，需核实采购意向。'
+  const report = parse(source)
+  assert.deepEqual(
+    report.items.map((r) => r.company),
+    ['Acme'],
+  )
+  assert.match(report.issues[0], /一列/)
+  assert.equal(parse('公司\nAcme\nWest').items.length, 2)
+})

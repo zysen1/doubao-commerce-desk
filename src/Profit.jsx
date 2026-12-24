@@ -29,7 +29,7 @@ import {
 } from './economics.js'
 import './profit.css'
 import { fetchRate } from './rates.js'
-import { leadTrial } from './lead-pricing.js'
+import { hasInquiry, leadTrial, referenceLimit } from './lead-pricing.js'
 
 const fieldNames = {
   price: '折后单价',
@@ -65,7 +65,7 @@ const yuan = (fen) =>
 const slotList = (lane) => (Array.isArray(lane?.saved) ? lane.saved.slice(0, 3) : [])
 const initialLanguage = (market) => ({ JP: 'ja', DE: 'de' })[market] || 'en'
 
-function NumberField({ name, sheet, change, result }) {
+function NumberField({ name, sheet, change, result, caption }) {
   const rate = ['target', 'fee', 'payment', 'partner', 'reserve'].includes(name)
   const domestic = ['cost', 'freight', 'pack', 'setup'].includes(name)
   const unit = rate
@@ -80,6 +80,7 @@ function NumberField({ name, sheet, change, result }) {
   const mandatory = ['cost', 'freight', 'exchange', 'price', 'units'].includes(name)
   const error = result.errors[name]
   const label =
+    caption ||
     {
       exchange: '1 ' + result.currency + ' 换人民币',
       freight: result.batch ? '整批运费' : '每单运费',
@@ -87,7 +88,8 @@ function NumberField({ name, sheet, change, result }) {
       setup: result.batch ? '整批开版等费用' : '其他分摊成本',
       cost: result.batch ? '单件生产成本' : '单件进货成本',
       price: result.batch ? '对客单价' : '折后单价',
-    }[name] || fieldNames[name]
+    }[name] ||
+    fieldNames[name]
   return (
     <label className="ec-field">
       <span>{label}</span>
@@ -432,6 +434,93 @@ function QuotePane({ product, result, sheet, edit, save, ask, copy, addDraft, go
   )
 }
 
+function InternalEstimate({ inquiry, product, market, update, open, returnToInquiry }) {
+  const ref = inquiry.trial?.reference
+  const company = text(inquiry.company, 180)
+  const input =
+    ref?.productId === product.id && ref.market === market && ref.company === company ? ref.input : {}
+  const current = Object.fromEntries(
+    ['price', 'units', 'exchange', 'source'].map((key) => [
+      key,
+      typeof input?.[key] === 'string' ? input[key].slice(0, key === 'source' ? 400 : 22) : '',
+    ]),
+  )
+  const { result, gross, cny } = referenceLimit(current, market)
+  const change = (key, value) =>
+    update((prev) => ({
+      ...prev,
+      reference: { productId: product.id, market, company, input: { ...current, [key]: value } },
+    }))
+  const field = (name, caption) => (
+    <NumberField name={name} caption={caption} sheet={{ input: current }} change={change} result={result} />
+  )
+  return (
+    <div className="ec-profit">
+      <div className="ec-nav">
+        <strong>{company || product.name} · 内部试算</strong>
+        <button className="btn" onClick={() => returnToInquiry()}>
+          返回跟进
+        </button>
+      </div>
+      <div className="ec-banner">
+        <Info />
+        <span>
+          仅供内部参考。同行价格不代表买家报价或采购意向。返回时不会更改客户阶段、采购数量或正式报价。
+        </span>
+      </div>
+      <div className="ec-grid">
+        <section className="ec-card">
+          <strong>按同行公开价格估算</strong>
+          <p className="ec-note">请用同规格、同币种的批发单价。件数可填同行起订量，整包价先折成单件价。</p>
+          <div className="ec-fields">
+            {field('price', '同行参考单价')}
+            {field('units', '参考件数')}
+            {field('exchange')}
+            <ReferenceRate
+              result={result}
+              input={current}
+              open={open}
+              onFill={(v) => change('exchange', v)}
+            />
+            <label className="ec-field ec-wide">
+              <span>参考来源（选填）</span>
+              <input
+                aria-label="参考来源"
+                maxLength={400}
+                placeholder="商品链接、规格、核实日期"
+                value={current.source}
+                onChange={(e) => change('source', e.target.value)}
+              />
+            </label>
+          </div>
+        </section>
+        <section className="ec-card ec-results" aria-live="polite">
+          <strong>整批参考货值 · {result.currency}</strong>
+          <div className="ec-main-number">
+            <b>{marketMoney(market, gross)}</b>
+          </div>
+          <p>零利润时的总成本上限</p>
+          <strong>{cny ? '人民币 ¥' + cny : '—'}</strong>
+          <p className="ec-note">
+            {gross == null
+              ? '填参考单价和件数，查看货值。'
+              : !cny
+                ? '补充汇率后可折算人民币上限。'
+                : '参考单价 × 件数 × 汇率，向下取整到分。'}
+            上限涵盖生产、包装、物流、税费和获客等全部支出。实际费用待核实，暂不计算利润。
+          </p>
+          <button className="btn primary" onClick={() => returnToInquiry()}>
+            回到客户，安排下一步
+          </button>
+        </section>
+      </div>
+      <p className="ec-help">
+        试算随跟进记录保存。收到真实采购需求后，在客户页填入询盘原文，再点「回复报价」。
+      </p>
+    </div>
+  )
+}
+
 function Worksheet(props) {
   const { product, market, state = {}, update, mode = 'shop', toast, open, inquiry, returnToInquiry } = props
   const trial = inquiry && leadTrial(inquiry, market)
@@ -455,7 +544,7 @@ function Worksheet(props) {
   function edit(changes) {
     update((prev) => {
       const next = { ...sheet, saved, ...changes }
-      if (trial) return { source: trial.source, factory: next }
+      if (trial) return { source: trial.source, factory: next, reference: prev.reference }
       if (next.example && (manual || !sheet.example)) next.manual = sheet.example ? manual : sheet
       return { ...prev, [current]: next }
     })
@@ -788,5 +877,6 @@ function Worksheet(props) {
 }
 
 export default function Profit(props) {
+  if (props.inquiry && !hasInquiry(props.inquiry)) return <InternalEstimate {...props} />
   return <Worksheet key={[props.product.id, props.market, props.mode].join('-')} {...props} />
 }
